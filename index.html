@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Corporate Legal &amp; Compliance LMS</title>
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body>
+  <!-- Root Application Container -->
+  <div id="app"></div>
+
+  <!-- Slide-Over Drawer: Pustaka Regulasi Primer -->
+  <div id="reg-drawer-backdrop" class="drawer-backdrop hidden" aria-hidden="true"></div>
+  <aside id="reg-drawer" class="drawer hidden" aria-label="Pustaka Regulasi Primer">
+    <div class="drawer-header">
+      <div>
+        <span class="eyebrow">Pustaka Sumber Primer</span>
+        <h2 id="reg-drawer-title">Referensi Regulasi &amp; Yurisprudensi</h2>
+      </div>
+      <button type="button" class="icon-btn" id="reg-drawer-close" aria-label="Tutup Pustaka">&times;</button>
+    </div>
+    <div id="reg-drawer-body" class="drawer-body"></div>
+  </aside>
+
+  <!-- Modal: Settings (Focus Timer, Google Sheets Sync, Backup JSON) -->
+  <div id="settings-modal-backdrop" class="modal-backdrop hidden" aria-hidden="true">
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
+      <div class="modal-header">
+        <div>
+          <span class="eyebrow">Konfigurasi Ekosistem</span>
+          <h2 id="settings-modal-title">Pengaturan LMS</h2>
+        </div>
+        <button type="button" class="icon-btn" id="settings-modal-close" aria-label="Tutup Pengaturan">&times;</button>
+      </div>
+      <div class="modal-tabs" role="tablist">
+        <button type="button" class="modal-tab active" data-settings-tab="timer">Focus Timer</button>
+        <button type="button" class="modal-tab" data-settings-tab="sheets">Google Sheets Sync</button>
+        <button type="button" class="modal-tab" data-settings-tab="backup">Backup &amp; Data</button>
+      </div>
+      <div id="settings-modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Modal: Spotlight Quick Search (Ctrl/Cmd + K) -->
+  <div id="search-modal-backdrop" class="modal-backdrop hidden" aria-hidden="true">
+    <div class="modal-dialog spotlight-dialog" role="dialog" aria-modal="true" aria-label="Pencarian Cepat">
+      <div class="spotlight-input-wrap">
+        <span class="spotlight-icon">&#128269;</span>
+        <input type="text" id="spotlight-input" placeholder="Cari kode unit (M1-03), topik, pasal, atau modul..." autocomplete="off" />
+        <kbd class="kbd-chip">ESC</kbd>
+      </div>
+      <div id="spotlight-results" class="spotlight-results"></div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Stack -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- Modular Data & Engine Scripts (Zero-Build, GitHub Pages & Local Friendly) -->
+  <script src="data/catalog.js"></script>
+  <script src="units/registry.js"></script>
+  <script src="assets/app.js"></script>
+</body>
+</html>
