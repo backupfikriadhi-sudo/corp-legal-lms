@@ -10,6 +10,7 @@
  */
 window.LMS_READY_UNITS = [
   'M1-01',
+  'M1-02',
   'M1-03',
   'M1-04'
 ];
