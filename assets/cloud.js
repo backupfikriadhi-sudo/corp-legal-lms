@@ -5,7 +5,7 @@
  * ============================================================================ */
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
 import {
-  getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged
+  getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged, updateProfile
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
@@ -30,15 +30,19 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
 
-let me = null;            // { uid, username } | null
+let me = null;            // { uid, username, nickname } | null
 let saveTimer = null;
 let lastStatus = "tamu";
 let authReady = false;
+let pendingNickname = "";
+const NICK_MAX = 24;
 
 /* ------------------------------ helpers ---------------------------------- */
 function normUsername(u) { return String(u || "").trim().toLowerCase(); }
+function normNickname(n) { return String(n || "").replace(/\s+/g, " ").trim().slice(0, NICK_MAX); }
 function validUsername(u) { return /^[a-z0-9._-]{3,20}$/.test(u); }
 function emailFor(u) { return normUsername(u) + "@" + EMAIL_DOMAIN; }
+function displayNameOf(acc) { return acc ? (acc.nickname || acc.username || "") : ""; }
 function appState() { return window.LMS_APP && window.LMS_APP.getState ? window.LMS_APP.getState() : null; }
 function pickTimer(settings) {
   const out = {};
@@ -92,6 +96,7 @@ async function pushNow() {
     await setDoc(doc(db, "users", me.uid), {
       schemaVersion: 1,
       username: me.username,
+      nickname: me.nickname || me.username,
       updatedAt: new Date().toISOString(),
       progress: st.unitProgress || {},
       unitStats: (st.units || []).filter(function (u) {
@@ -116,6 +121,8 @@ async function pullAndMerge(uid, username) {
     const localCount = countMeaningful(st ? st.unitProgress : null).length;
     if (snap.exists()) {
       const data = snap.data() || {};
+      const docNick = normNickname(data.nickname);
+      if (docNick) me.nickname = docNick;
       if (window.LMS_APP && window.LMS_APP.applyRemote) window.LMS_APP.applyRemote(data);
       setStatus("sinkron");
       // kalau ada unit lokal yang belum ada di akun, kirim naik
@@ -131,6 +138,9 @@ async function pullAndMerge(uid, username) {
     } else {
       setStatus("sinkron");
     }
+    if (!me.nickname) me.nickname = me.username;
+    refreshChips();
+    if (window.LMS_APP && window.LMS_APP.rerender) window.LMS_APP.rerender();
   } catch (e) {
     console.warn("[cloud] gagal tarik:", e && e.message || e);
     setStatus("gagal");
@@ -151,15 +161,28 @@ function loginErrorMessage(code) {
   }
 }
 
-async function doRegister(username, password, confirm) {
+async function doRegister(username, password, confirm, nickname) {
   const u = normUsername(username);
+  const nick = normNickname(nickname);
   if (!validUsername(u)) return "Username harus 3–20 karakter, hanya huruf kecil, angka, titik, minus, garis bawah.";
   if (password.length < 6) return "Password minimal 6 karakter.";
   if (confirm !== undefined && password !== confirm) return "Ulangi password tidak sama.";
   try {
-    await createUserWithEmailAndPassword(auth, emailFor(u), password);
+    pendingNickname = nick;
+    const cred = await createUserWithEmailAndPassword(auth, emailFor(u), password);
+    try {
+      await updateProfile(cred.user, { displayName: nick || u });
+    } catch (e) { console.warn("[cloud] gagal set displayName:", e && e.message || e); }
+    if (nick) {
+      try {
+        await setDoc(doc(db, "users", cred.user.uid), {
+          schemaVersion: 1, username: u, nickname: nick, updatedAt: new Date().toISOString()
+        }, { merge: true });
+      } catch (e) { console.warn("[cloud] gagal simpan nickname:", e && e.message || e); }
+    }
     return null;
   } catch (e) {
+    pendingNickname = "";
     return loginErrorMessage(e && e.code ? e.code : String(e));
   }
 }
@@ -186,7 +209,9 @@ onAuthStateChanged(auth, async function (user) {
       window.LMS_APP.resetProgress();
     }
     localStorage.setItem(LAST_UID_KEY, user.uid);
-    me = { uid: user.uid, username: username };
+    const nickFromAuth = normNickname(user.displayName);
+    me = { uid: user.uid, username: username, nickname: nickFromAuth || normNickname(pendingNickname) || username };
+    pendingNickname = "";
     closeModal();
     await pullAndMerge(user.uid, username);
     refreshOwnerUi();
@@ -210,13 +235,14 @@ function refreshOwnerUi() {
 /* ------------------------------ widget UI -------------------------------- */
 function injectStyles() {
   const css =
-    "#lms-cloud-widget{position:fixed;right:18px;bottom:18px;z-index:9000;font-family:inherit}" +
-    "#lms-account-btn{border:1px solid #3b4252;background:#1b2130;color:#e5e9f0;border-radius:999px;padding:10px 16px;font-size:13px;font-weight:600;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.35)}" +
-    "#lms-account-btn:hover{background:#232b3d}" +
-    "#lms-account-btn .lms-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#64748b;margin-right:7px;vertical-align:middle}" +
-    "#lms-account-btn.lms-on .lms-dot{background:#34d399}" +
     "#lms-cloud-modal{position:fixed;inset:0;background:rgba(8,11,18,.72);display:flex;align-items:center;justify-content:center;z-index:9001;padding:16px}" +
     "#lms-cloud-modal.lms-hidden{display:none}" +
+    ".lms-acc-chip{padding:0 10px 0 6px;gap:7px}" +
+    ".lms-acc-chip .lms-acc-avatar{width:22px;height:22px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:11.5px;font-weight:800;flex-shrink:0}" +
+    ".lms-acc-chip .lms-acc-avatar.lms-acc-guest{background:rgba(148,163,184,.22);color:#cbd5e1}" +
+    ".lms-acc-chip.on .lms-acc-avatar{background:linear-gradient(135deg,#34d399,#0ea371);color:#04231a}" +
+    ".lms-acc-chip .lms-acc-name{max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
+    ".lms-guide-pill{width:34px;padding:0;justify-content:center;font-size:13.5px;font-weight:800;color:#cbd5e1}" +
     ".lms-card{width:100%;max-width:400px;background:#161b26;color:#e5e9f0;border:1px solid #2a3242;border-radius:14px;padding:22px 22px 18px;box-shadow:0 18px 50px rgba(0,0,0,.5)}" +
     ".lms-card h3{margin:0 0 4px;font-size:18px}" +
     ".lms-card p.lms-sub{margin:0 0 14px;font-size:12.5px;color:#9aa5b8;line-height:1.5}" +
@@ -226,33 +252,56 @@ function injectStyles() {
     ".lms-card label{display:block;font-size:12px;color:#9aa5b8;margin:10px 0 4px}" +
     ".lms-card input{width:100%;box-sizing:border-box;padding:10px 12px;border-radius:9px;border:1px solid #2f3a4d;background:#0f141d;color:#e5e9f0;font-size:14px}" +
     ".lms-card input:focus{outline:2px solid #4c7dff;outline-offset:1px}" +
+    ".lms-nick-row{display:flex;gap:8px;align-items:center;margin:4px 0 12px}" +
+    ".lms-nick-row input{flex:1;min-width:0}" +
+    ".lms-nick-row button{white-space:nowrap}" +
     ".lms-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}" +
     ".lms-btn{border-radius:9px;padding:10px 14px;font-size:13px;font-weight:600;cursor:pointer;border:1px solid #2f3a4d;background:transparent;color:#c8d1e0}" +
     ".lms-btn.lms-primary{background:#3b6ef5;border-color:#3b6ef5;color:#fff}" +
     ".lms-msg{min-height:18px;font-size:12.5px;margin-top:10px;color:#f87171}" +
+    ".lms-msg.lms-ok{color:#34d399}" +
     ".lms-hint{font-size:11.5px;color:#7c8798;margin-top:10px;line-height:1.45}" +
     ".lms-profile{font-size:13px;color:#c8d1e0;line-height:1.6}" +
-    "@media (max-width:480px){#lms-cloud-widget{right:10px;bottom:10px}.lms-card{padding:18px}}";
+    "@media (max-width:480px){.lms-card{padding:18px}.lms-acc-chip .lms-acc-name{max-width:90px}}";
   const style = document.createElement("style");
   style.textContent = css;
   document.head.appendChild(style);
 }
 
 function buildWidget() {
-  const wrap = document.createElement("div");
-  wrap.id = "lms-cloud-widget";
-  wrap.innerHTML =
-    '<button type="button" id="lms-account-btn"><span class="lms-dot"></span><span id="lms-account-label">Masuk</span></button>' +
-    '<div id="lms-cloud-modal" class="lms-hidden" role="dialog" aria-modal="true" aria-label="Akun belajar"></div>';
-  document.body.appendChild(wrap);
-  document.getElementById("lms-account-btn").addEventListener("click", function () {
+  // Chip akun hidup di topbar app.js (data-lms-account-btn); di sini hanya modal + delegasi klik.
+  const modal = document.createElement("div");
+  modal.id = "lms-cloud-modal";
+  modal.className = "lms-hidden";
+  modal.setAttribute("role", "dialog");
+  modal.setAttribute("aria-modal", "true");
+  modal.setAttribute("aria-label", "Akun belajar");
+  document.body.appendChild(modal);
+  modal.addEventListener("click", function (e) { if (e.target === modal) closeModal(); });
+  document.addEventListener("click", function (e) {
+    const btn = e.target && e.target.closest ? e.target.closest("[data-lms-account-btn]") : null;
+    if (!btn) return;
     if (me) openProfile(); else openAuth("login");
   });
-  const modal = document.getElementById("lms-cloud-modal");
-  modal.addEventListener("click", function (e) { if (e.target === modal) closeModal(); });
+}
+
+function chipHtml() {
+  const name = displayNameOf(me);
+  const initial = String(name || "?").trim().charAt(0).toUpperCase() || "?";
+  const inner = me
+    ? '<span class="lms-acc-avatar">' + escapeHtml(initial) + '</span><span class="lms-acc-name">' + escapeHtml(name) + '</span>'
+    : '<span class="lms-acc-avatar lms-acc-guest"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"></circle><path d="M4 20.5c0-3.8 3.6-6 8-6s8 2.2 8 6"></path></svg></span><span class="lms-acc-name">Masuk</span>';
+  const title = me
+    ? "Akun: " + name + (me.username && me.username !== name ? " (" + me.username + ")" : "") + " · klik untuk detail"
+    : "Masuk atau daftar untuk menyimpan progres";
+  return '<button type="button" class="nav-pill lms-acc-chip' + (me ? ' on' : '') + '" data-lms-account-btn id="lms-account-btn" title="' + escapeHtml(title) + '" aria-label="Akun belajar">' + inner + '</button>';
 }
 
 let modalMode = "login";
+
+function statusText(s) {
+  return s === "sinkron" ? "Tersinkron" : (s === "menyimpan" ? "Menyimpan…" : (s === "gagal" ? "Gagal sinkron" : "Tamu"));
+}
 
 function renderModal() {
   const modal = document.getElementById("lms-cloud-modal");
@@ -262,13 +311,23 @@ function renderModal() {
       '<div class="lms-card">' +
         '<h3>Akunmu</h3>' +
         '<p class="lms-sub">Progresmu tersimpan di akun ini dan disinkronkan antarperangkat.</p>' +
-        '<div class="lms-profile"><strong>' + escapeHtml(me.username) + '</strong><br>' +
-          'Status: <span id="lms-cloud-status">' + (lastStatus === "sinkron" ? "Tersinkron" : lastStatus === "menyimpan" ? "Menyimpan…" : lastStatus === "gagal" ? "Gagal sinkron" : "Tamu") + '</span></div>' +
+        '<div class="lms-profile">Username: <strong>' + escapeHtml(me.username) + '</strong><br>' +
+          'Status: <span id="lms-cloud-status">' + statusText(lastStatus) + '</span></div>' +
+        '<label for="lms-nickname">Nama panggilan</label>' +
+        '<div class="lms-nick-row">' +
+          '<input id="lms-nickname" type="text" maxlength="' + NICK_MAX + '" placeholder="mis. Fikri" value="' + escapeHtml(me.nickname || me.username) + '" />' +
+          '<button type="button" class="lms-btn lms-primary" id="lms-btn-save-nick">Simpan</button>' +
+        '</div>' +
+        '<div class="lms-msg" id="lms-nick-msg"></div>' +
+        '<p class="lms-hint">Nama panggilan dipakai untuk sapaan di beranda. Kalau dikosongkan, sapaan memakai username.</p>' +
         '<p class="lms-hint">Tidak ada pemulihan kata sandi. Simpan username dan passwordmu baik-baik.</p>' +
         '<div class="lms-actions"><button type="button" class="lms-btn" id="lms-btn-logout">Keluar</button>' +
         '<button type="button" class="lms-btn lms-primary" id="lms-btn-close2">Tutup</button></div>' +
       '</div>';
     document.getElementById("lms-btn-close2").addEventListener("click", closeModal);
+    document.getElementById("lms-btn-save-nick").addEventListener("click", saveNickname);
+    const nickInput = document.getElementById("lms-nickname");
+    if (nickInput) nickInput.addEventListener("keydown", function (e) { if (e.key === "Enter") saveNickname(); });
     document.getElementById("lms-btn-logout").addEventListener("click", async function () {
       await signOut(auth);
       if (window.LMS_APP && window.LMS_APP.resetProgress) window.LMS_APP.resetProgress();
@@ -289,6 +348,9 @@ function renderModal() {
       '</div>' +
       '<label for="lms-username">Username</label>' +
       '<input id="lms-username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="mis. fikri" maxlength="20" />' +
+      (isLogin ? "" :
+        '<label for="lms-nickname-reg">Nama panggilan (opsional)</label>' +
+        '<input id="lms-nickname-reg" type="text" autocomplete="nickname" maxlength="' + NICK_MAX + '" placeholder="mis. Fikri — dipakai untuk sapaan" />') +
       '<label for="lms-password">Password</label>' +
       '<input id="lms-password" type="password" autocomplete="' + (isLogin ? "current-password" : "new-password") + '" placeholder="minimal 6 karakter" />' +
       (isLogin ? "" :
@@ -320,13 +382,37 @@ async function submitAuth() {
   const u = document.getElementById("lms-username").value;
   const p = document.getElementById("lms-password").value;
   const p2el = document.getElementById("lms-password2");
+  const nickEl = document.getElementById("lms-nickname-reg");
   submitting = true;
   try {
-    const err = modalMode === "login" ? await doLogin(u, p) : await doRegister(u, p, p2el ? p2el.value : undefined);
+    const err = modalMode === "login" ? await doLogin(u, p) : await doRegister(u, p, p2el ? p2el.value : undefined, nickEl ? nickEl.value : "");
     if (err) { if (msg) msg.textContent = err; }
     else { closeModal(); }
   } finally {
     submitting = false;
+  }
+}
+
+async function saveNickname() {
+  if (!me) return;
+  const input = document.getElementById("lms-nickname");
+  const msg = document.getElementById("lms-nick-msg");
+  if (msg) { msg.textContent = ""; msg.classList.remove("lms-ok"); }
+  const typed = normNickname(input ? input.value : "");
+  const nick = typed || me.username;
+  try {
+    me.nickname = nick;
+    if (auth.currentUser) {
+      try { await updateProfile(auth.currentUser, { displayName: nick }); }
+      catch (e) { console.warn("[cloud] gagal set displayName:", e && e.message || e); }
+    }
+    await setDoc(doc(db, "users", me.uid), { nickname: nick, updatedAt: new Date().toISOString() }, { merge: true });
+    refreshChips();
+    if (window.LMS_APP && window.LMS_APP.rerender) window.LMS_APP.rerender();
+    if (msg) { msg.textContent = "Nama panggilan tersimpan."; msg.classList.add("lms-ok"); }
+    if (input) input.value = nick;
+  } catch (e) {
+    if (msg) msg.textContent = "Gagal menyimpan nama panggilan: " + (e && e.message || e);
   }
 }
 
@@ -340,20 +426,30 @@ function escapeHtml(s) {
   });
 }
 
-function renderWidget() {
-  const btn = document.getElementById("lms-account-btn");
-  const label = document.getElementById("lms-account-label");
-  if (!btn || !label) return;
-  btn.classList.toggle("lms-on", !!me);
-  label.textContent = me ? me.username : "Masuk";
-  btn.title = me ? "Akun: " + me.username + " · klik untuk detail" : "Masuk atau daftar untuk menyimpan progres";
+function refreshChips() {
+  document.querySelectorAll("[data-lms-account-btn]").forEach(function (btn) {
+    const html = chipHtml();
+    const tmp = document.createElement("div");
+    tmp.innerHTML = html;
+    const fresh = tmp.firstChild;
+    if (!fresh) return;
+    btn.className = fresh.className;
+    const t = fresh.getAttribute("title");
+    if (t) btn.setAttribute("title", t); else btn.removeAttribute("title");
+    btn.innerHTML = fresh.innerHTML;
+  });
 }
+
+// Nama lama dipertahankan agar pemanggil lama (setStatus) tetap jalan.
+function renderWidget() { refreshChips(); }
 
 /* ----------------------------- public API -------------------------------- */
 window.LMS_CLOUD = {
   isOwnerMode: isOwnerMode,
   onLocalSave: function () { scheduleSave(); },
-  currentUser: function () { return me; }
+  currentUser: function () { return me; },
+  chipHtml: chipHtml,
+  refreshChips: refreshChips
 };
 
 /* ------------------------------- boot ------------------------------------ */

@@ -559,6 +559,49 @@
   // --------------------------------------------------------------------------
   // RENDERERS: TOPBAR, HOMEPAGE, MODULE DETAIL
   // --------------------------------------------------------------------------
+  // --------------------------------------------------------------------------
+  // ACCOUNT CHIP & GUIDE PILL (topbar kanan atas; markup detail di cloud.js)
+  // --------------------------------------------------------------------------
+  function accountChipHtml() {
+    if (window.LMS_CLOUD && typeof window.LMS_CLOUD.chipHtml === 'function') return window.LMS_CLOUD.chipHtml();
+    return '<button type="button" class="nav-pill lms-acc-chip" data-lms-account-btn id="lms-account-btn" title="Masuk atau daftar untuk menyimpan progres" aria-label="Akun belajar">' +
+      '<span class="lms-acc-avatar lms-acc-guest"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"></circle><path d="M4 20.5c0-3.8 3.6-6 8-6s8 2.2 8 6"></path></svg></span>' +
+      '<span class="lms-acc-name">Masuk</span></button>';
+  }
+
+  function guidePillHtml() {
+    return '<button type="button" class="nav-pill lms-guide-pill" data-lms-guide-btn title="Panduan cara pakai" aria-label="Buka panduan cara pakai">?</button>';
+  }
+
+  function currentAccount() {
+    return (window.LMS_CLOUD && typeof window.LMS_CLOUD.currentUser === 'function') ? window.LMS_CLOUD.currentUser() : null;
+  }
+
+  function shortUnitLabel(u) {
+    const raw = String(u.shortTitle || u.title || '').trim();
+    const firstClause = raw.split(/[,;:—–(]/)[0].trim();
+    if (firstClause && firstClause.length <= 62) return firstClause;
+    const cut = raw.slice(0, 50);
+    return cut.slice(0, Math.max(0, cut.lastIndexOf(' '))) + '…';
+  }
+
+  function renderGreeting(heroUnit) {
+    const acc = currentAccount();
+    const name = acc ? String(acc.nickname || acc.username || '').trim() : '';
+    const usableHero = heroUnit && isUnitReady(heroUnit.code) ? heroUnit : null;
+    const unitRef = usableHero
+      ? '<strong>' + esc(usableHero.code) + ' &mdash; ' + esc(shortUnitLabel(usableHero)) + '</strong>'
+      : '';
+    const question = unitRef ? 'sudah siap lanjut ' + unitRef + '?' : 'sudah siap lanjut belajar?';
+    const line = name
+      ? 'Halo, <strong>' + esc(name) + '</strong> &mdash; ' + question
+      : 'Halo! ' + question.charAt(0).toUpperCase() + question.slice(1);
+    const hint = name
+      ? ''
+      : '<span class="lms-greeting-hint">Kamu belajar sebagai tamu &middot; progres tersimpan di browser ini saja.</span>';
+    return '<section class="lms-greeting" id="lms-greeting" aria-live="polite">' + hint + '<p class="lms-greeting-main">' + line + '</p></section>';
+  }
+
   function renderGlobalTopbar(opts) {
     const backBtn = opts && opts.backHash
       ? '<button type="button" class="nav-pill" data-nav="' + esc(opts.backHash) + '">&larr; Kurikulum</button>'
@@ -585,6 +628,8 @@
             '<button type="button" class="nav-pill" id="btn-toggle-theme" title="Ganti Obsidian Dark / Editorial Warm Light">' + themeIcon + '</button>' +
             (isSheetsOwnerMode() ? '<button type="button" class="nav-pill sync-pill ' + (isSheetsConfigured() ? 'connected' : '') + '" id="btn-sync-sheets"><span class="sync-dot ' + dotCls + '"></span> Sync Sheets</button>' : '') +
             '<button type="button" class="nav-pill" id="btn-open-settings" title="Pengaturan Focus Timer &amp; Google Sheets">&#9881; Settings</button>' +
+            guidePillHtml() +
+            accountChipHtml() +
           '</div>' +
         '</div>' +
       '</header>'
@@ -682,6 +727,7 @@
     return (
       renderGlobalTopbar() +
       '<main class="page-container">' +
+        renderGreeting(heroUnit) +
         '<section class="hero-bento">' + heroHtml + kpiHtml + '</section>' +
         '<section>' +
           '<div class="section-head">' +
@@ -857,6 +903,8 @@
                 '<span class="ws-progress-chip">' + us.visitedTabs.length + '/' + tabs.length + ' Tab</span>' +
                 '<button type="button" class="nav-pill" id="btn-open-reg-drawer">&#128214; Pustaka Regulasi</button>' +
                 '<button type="button" class="nav-pill" id="btn-toggle-theme" title="Dark / Light Mode">' + (state.theme === 'dark' ? '&#9728;' : '&#9790;') + '</button>' +
+                guidePillHtml() +
+                accountChipHtml() +
               '</div>' +
             '</div>' +
           '</div>' +

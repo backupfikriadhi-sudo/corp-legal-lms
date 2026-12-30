@@ -75,8 +75,8 @@
       html:
         '<p>Kamu bisa belajar <strong>tanpa akun</strong>; progres tersimpan di browser ini saja.</p>' +
         '<p>Agar progres tersimpan dan bisa dilanjutkan dari perangkat lain, buat akun lewat tombol <strong>Masuk</strong> ' +
-        'di pojok kanan bawah: cukup <strong>username</strong> dan <strong>password</strong> buatan sendiri (minimal 6 karakter). ' +
-        'Tidak perlu email.</p>' +
+        'di pojok kanan atas: cukup <strong>username</strong> dan <strong>password</strong> buatan sendiri (minimal 6 karakter). ' +
+        'Tidak perlu email. Kamu juga bisa mengisi nama panggilan untuk sapaan di beranda.</p>' +
         '<p><strong>Penting:</strong> tidak ada fitur lupa password — tulis username dan passwordmu di tempat aman. ' +
         'Kalau password hilang, progres akun itu tidak bisa dipulihkan.</p>'
     },
@@ -85,7 +85,7 @@
       title: 'Siap mulai',
       html:
         '<p>Alurnya singkat: pilih unit di beranda → pelajari empat tab → buka Kunci 1 dan Kunci 2 → tandai Selesai.</p>' +
-        '<p>Kamu bisa membuka panduan ini lagi kapan pun lewat tombol <strong>?</strong> di samping tombol Masuk.</p>' +
+        '<p>Kamu bisa membuka panduan ini lagi kapan pun lewat tombol <strong>?</strong> di pojok kanan atas, tepat di samping tombol akun.</p>' +
         '<p>Tekan <strong>Mulai Belajar</strong> untuk menutup panduan ini dan memulai.</p>'
     }
   ];
@@ -112,8 +112,6 @@
       '.lms-guide-btn{border-radius:10px;padding:11px 18px;font-size:14px;font-weight:700;cursor:pointer;border:1px solid #33415a;background:transparent;color:#c8d1e0}' +
       '.lms-guide-btn.lms-primary{background:#3b6ef5;border-color:#3b6ef5;color:#fff}' +
       '.lms-guide-btn:disabled{opacity:.4;cursor:default}' +
-      '#lms-guide-help{position:fixed;right:18px;bottom:66px;z-index:9000;width:38px;height:38px;border-radius:50%;border:1px solid #3b4252;background:#1b2130;color:#e5e9f0;font-size:16px;font-weight:800;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.35)}' +
-      '#lms-guide-help:hover{background:#232b3d}' +
       'body.lms-guide-lock{overflow:hidden}' +
       '@media (max-width:480px){.lms-guide-card{padding:18px 16px 16px}.lms-guide-card h2{font-size:17.5px}.lms-guide-card p,.lms-guide-card li{font-size:13.5px}}';
     var st = document.createElement('style');
@@ -166,21 +164,19 @@
     document.body.classList.remove('lms-guide-lock');
   }
 
-  function injectHelpButton() {
-    if (document.getElementById('lms-guide-help')) return;
-    var b = document.createElement('button');
-    b.id = 'lms-guide-help';
-    b.type = 'button';
-    b.title = 'Panduan cara pakai';
-    b.setAttribute('aria-label', 'Buka panduan cara pakai');
-    b.textContent = '?';
-    b.addEventListener('click', function () { openGuide(0); });
-    document.body.appendChild(b);
+  // Tombol "?" ada di topbar app.js (data-lms-guide-btn) — ikut render ulang, jadi pakai delegasi.
+  function bindHelpButton() {
+    if (document.body.dataset.lmsGuideBound === '1') return;
+    document.body.dataset.lmsGuideBound = '1';
+    document.addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('[data-lms-guide-btn]') : null;
+      if (b) openGuide(0);
+    });
   }
 
   function boot() {
     injectStyles();
-    injectHelpButton();
+    bindHelpButton();
     if (isDone()) return;
     if (hasHistory()) { markDone(); return; }
     openGuide(0);
