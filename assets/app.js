@@ -2067,6 +2067,17 @@
   // --- Cloud bridge (assets/cloud.js) -------------------------------------
   function applyRemoteState(remote) {
     if (!remote || typeof remote !== 'object') return;
+    if (Array.isArray(remote.unitStats)) {
+      remote.unitStats.forEach(function(stat) {
+        if (!stat || !stat.code) return;
+        const row = state.units.find(function(u) { return String(u.code).toUpperCase() === String(stat.code).toUpperCase(); });
+        if (!row) return;
+        row.status = stat.status || row.status;
+        row.sessions = Number(stat.sessions) || 0;
+        row.minutes = Number(stat.minutes) || 0;
+        if (stat.lastStudied) row.lastStudied = stat.lastStudied;
+      });
+    }
     if (remote.progress && typeof remote.progress === 'object') {
       Object.keys(remote.progress).forEach(function(code) {
         state.unitProgress[code] = Object.assign({}, state.unitProgress[code] || {}, remote.progress[code]);

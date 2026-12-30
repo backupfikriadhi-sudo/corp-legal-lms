@@ -94,6 +94,11 @@ async function pushNow() {
       username: me.username,
       updatedAt: new Date().toISOString(),
       progress: st.unitProgress || {},
+      unitStats: (st.units || []).filter(function (u) {
+        return u && (u.status !== 'Backlog' || Number(u.minutes) > 0 || Number(u.sessions) > 0 || u.lastStudied);
+      }).map(function (u) {
+        return { code: u.code, status: u.status || 'Backlog', sessions: Number(u.sessions) || 0, minutes: Number(u.minutes) || 0, lastStudied: u.lastStudied || '' };
+      }),
       streak: st.streak || {},
       timer: pickTimer(st.settings)
     });
