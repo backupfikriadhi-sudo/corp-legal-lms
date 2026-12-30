@@ -649,7 +649,7 @@
 
   function renderGreeting(heroUnit) {
     const acc = currentAccount();
-    const name = acc ? String(acc.nickname || acc.username || '').trim() : '';
+    const name = acc ? String(acc.nickname || acc.email || acc.username || '').trim() : '';
     const usableHero = heroUnit && isUnitReady(heroUnit.code) ? heroUnit : null;
     const unitRef = usableHero
       ? '<strong>' + esc(usableHero.code) + ' &mdash; ' + esc(shortUnitLabel(usableHero)) + '</strong>'
@@ -1649,7 +1649,7 @@
         : '<p class="kpi-sub" style="margin:6px 0 0">Belum ada catatan. Log muncul otomatis setiap kali sebuah unit lulus Completion Gate.</p>';
       body.innerHTML =
         '<p class="sim-sub" style="margin-bottom:12px">Catatan setiap unit yang lulus: tanggal, durasi, jenis aktivitas, dan skor kuis. ' +
-          (acc ? 'Tersimpan di akun <strong>' + esc(acc.username) + '</strong> dan tersinkron antarperangkat.' : 'Kamu belum masuk — log ini hanya tersimpan di browser ini. <strong>Masuk</strong> lewat chip akun di kanan atas agar ikut tersimpan di akunmu.') +
+          (acc ? 'Tersimpan di akun <strong>' + esc(acc.email || acc.username) + '</strong> dan tersinkron antarperangkat.' : 'Kamu belum masuk — log ini hanya tersimpan di browser ini. <strong>Masuk</strong> lewat chip akun di kanan atas agar ikut tersimpan di akunmu.') +
         '</p>' +
         '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px">' +
           '<span class="kpi-sub">' + logs.length + ' catatan tersimpan</span>' +

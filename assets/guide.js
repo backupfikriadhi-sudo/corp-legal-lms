@@ -75,10 +75,10 @@
       html:
         '<p>Kamu bisa belajar <strong>tanpa akun</strong>; progres tersimpan di browser ini saja.</p>' +
         '<p>Agar progres tersimpan dan bisa dilanjutkan dari perangkat lain, buat akun lewat tombol <strong>Masuk</strong> ' +
-        'di pojok kanan atas: cukup <strong>username</strong> dan <strong>password</strong> buatan sendiri (minimal 6 karakter). ' +
-        'Tidak perlu email. Kamu juga bisa mengisi nama panggilan untuk sapaan di beranda.</p>' +
-        '<p><strong>Penting:</strong> tidak ada fitur lupa password — tulis username dan passwordmu di tempat aman. ' +
-        'Kalau password hilang, progres akun itu tidak bisa dipulihkan.</p>'
+        'di pojok kanan atas: cukup <strong>email</strong> dan <strong>password</strong> (minimal 6 karakter). ' +
+        'Kami mengirim email verifikasi dari Firebase (Google); kalau lupa password, tautan <strong>Lupa password?</strong> ' +
+        'di layar masuk akan mengirim link reset ke emailmu. Kamu juga bisa mengisi nama panggilan untuk sapaan di beranda.</p>' +
+        '<p><strong>Penting:</strong> pakai email yang benar-benar kamu miliki — link verifikasi dan reset password hanya dikirim ke sana.</p>'
     },
     {
       tag: 'Langkah 5 dari 5',
