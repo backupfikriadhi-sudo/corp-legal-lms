@@ -626,8 +626,8 @@
             '<span class="nav-pill streak-pill" title="Study Streak (WIB)">&#128293; ' + streakVal + ' Hari</span>' +
             '<button type="button" class="nav-pill timer-pill ' + (ui.timer.running ? 'running' : '') + '" data-timer-pill id="btn-toggle-timer" title="Klik untuk Mulai/Jeda Focus Timer">&#9201; <span data-timer-display>' + formatTimer(ui.timer.secondsLeft) + '</span></button>' +
             '<button type="button" class="nav-pill" id="btn-toggle-theme" title="Ganti Obsidian Dark / Editorial Warm Light">' + themeIcon + '</button>' +
-            (isSheetsOwnerMode() ? '<button type="button" class="nav-pill sync-pill ' + (isSheetsConfigured() ? 'connected' : '') + '" id="btn-sync-sheets"><span class="sync-dot ' + dotCls + '"></span> Sync Sheets</button>' : '') +
-            '<button type="button" class="nav-pill" id="btn-open-settings" title="Pengaturan Focus Timer &amp; Google Sheets">&#9881; Settings</button>' +
+            (isSheetsOwnerMode() ? '<button type="button" class="nav-pill sync-pill ' + (isSheetsConfigured() ? 'connected' : '') + '" id="btn-sync-sheets"><span class="sync-dot ' + dotCls + '"></span><span class="nav-label">Sync Sheets</span></button>' : '') +
+            '<button type="button" class="nav-pill" id="btn-open-settings" title="Pengaturan Focus Timer &amp; Google Sheets">&#9881;<span class="nav-label">Settings</span></button>' +
             guidePillHtml() +
             accountChipHtml() +
           '</div>' +
@@ -901,7 +901,7 @@
               '<div class="ws-header-right">' +
                 '<button type="button" class="nav-pill timer-pill ' + (ui.timer.running ? 'running' : '') + '" data-timer-pill id="btn-toggle-timer" title="Focus Timer">&#9201; <span data-timer-display>' + formatTimer(ui.timer.secondsLeft) + '</span></button>' +
                 '<span class="ws-progress-chip">' + us.visitedTabs.length + '/' + tabs.length + ' Tab</span>' +
-                '<button type="button" class="nav-pill" id="btn-open-reg-drawer">&#128214; Pustaka Regulasi</button>' +
+                '<button type="button" class="nav-pill" id="btn-open-reg-drawer" title="Pustaka Regulasi">&#128214;<span class="nav-label">Pustaka Regulasi</span></button>' +
                 '<button type="button" class="nav-pill" id="btn-toggle-theme" title="Dark / Light Mode">' + (state.theme === 'dark' ? '&#9728;' : '&#9790;') + '</button>' +
                 guidePillHtml() +
                 accountChipHtml() +
@@ -1168,11 +1168,11 @@
     const tableRows = rows.length ? rows.map(function(r) {
       return (
         '<tr>' +
-          '<td><strong>' + esc(r.area) + '</strong></td>' +
-          '<td><span class="statute-pill">' + esc(r.statute) + '</span></td>' +
-          '<td>' + esc(r.gap) + '</td>' +
-          '<td>' + esc(r.exposure) + '</td>' +
-          '<td>' + esc(r.mitigation) + '</td>' +
+          '<td data-label="Area Risiko / Objek LDD"><strong>' + esc(r.area) + '</strong></td>' +
+          '<td data-label="Ketentuan Hukum"><span class="statute-pill">' + esc(r.statute) + '</span></td>' +
+          '<td data-label="Celah Praktik">' + esc(r.gap) + '</td>' +
+          '<td data-label="Eksposur &amp; Sanksi">' + esc(r.exposure) + '</td>' +
+          '<td data-label="Kontrol Mitigasi">' + esc(r.mitigation) + '</td>' +
         '</tr>'
       );
     }).join('') : '<tr><td colspan="5" style="text-align:center;color:var(--text-muted)">Tidak ada hasil matriks untuk kata kunci tersebut.</td></tr>';
