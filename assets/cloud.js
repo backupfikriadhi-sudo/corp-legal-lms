@@ -30,7 +30,7 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
 
-let me = null;            // { uid, username, nickname } | null
+let me = null;            // { uid, username, nickname, role } | null
 let saveTimer = null;
 let lastStatus = "tamu";
 let authReady = false;
@@ -51,9 +51,11 @@ function pickTimer(settings) {
 }
 
 function isOwnerMode() {
-  if (me) return OWNER_USERNAMES.indexOf(me.username) !== -1;
-  // sebelum login: anggap pemilik hanya jika browser ini sudah menyimpan kredensial Sheets
-  return !!(window.LMS_APP && window.LMS_APP.hasSheetsCreds && window.LMS_APP.hasSheetsCreds());
+  // Peran pemilik hanya berlaku untuk akun yang login dengan role 'owner' di Firestore
+  // (atau username bootstrap OWNER_USERNAMES). Tamu tidak pernah dianggap pemilik,
+  // meski browser ini masih menyimpan kredensial Sheets lama.
+  if (!me) return false;
+  return me.role === "owner" || OWNER_USERNAMES.indexOf(me.username) !== -1;
 }
 
 function hasMeaningfulProgress(us) {
@@ -93,10 +95,11 @@ async function pushNow() {
   if (!st) return;
   try {
     setStatus("menyimpan");
-    await setDoc(doc(db, "users", me.uid), {
+    const payload = {
       schemaVersion: 1,
       username: me.username,
       nickname: me.nickname || me.username,
+      role: (me.role === "owner" || OWNER_USERNAMES.indexOf(me.username) !== -1) ? "owner" : "learner",
       updatedAt: new Date().toISOString(),
       progress: st.unitProgress || {},
       unitStats: (st.units || []).filter(function (u) {
@@ -106,7 +109,15 @@ async function pushNow() {
       }),
       streak: st.streak || {},
       timer: pickTimer(st.settings)
-    });
+    };
+    // Kredensial Apps Script hanya untuk pemilik, disimpan di dokumen akun (bukan localStorage bersama)
+    if (payload.role === "owner" && st.settings) {
+      payload.sheets = {
+        url: String(st.settings.sheetsUrl || "").trim(),
+        token: String(st.settings.sheetsToken || "").trim()
+      };
+    }
+    await setDoc(doc(db, "users", me.uid), payload);
     setStatus("sinkron");
   } catch (e) {
     console.warn("[cloud] gagal simpan:", e && e.message || e);
@@ -123,6 +134,14 @@ async function pullAndMerge(uid, username) {
       const data = snap.data() || {};
       const docNick = normNickname(data.nickname);
       if (docNick) me.nickname = docNick;
+      if (data.role === "owner" || data.role === "learner") me.role = data.role;
+      if (me.role === "owner") {
+        if (data.sheets && window.LMS_APP && window.LMS_APP.applySheetsCreds) {
+          window.LMS_APP.applySheetsCreds(data.sheets.url || "", data.sheets.token || "");
+        }
+      } else if (window.LMS_APP && window.LMS_APP.clearSheetsCreds) {
+        window.LMS_APP.clearSheetsCreds();
+      }
       if (window.LMS_APP && window.LMS_APP.applyRemote) window.LMS_APP.applyRemote(data);
       setStatus("sinkron");
       // kalau ada unit lokal yang belum ada di akun, kirim naik
@@ -139,6 +158,9 @@ async function pullAndMerge(uid, username) {
       setStatus("sinkron");
     }
     if (!me.nickname) me.nickname = me.username;
+    if (me.role !== "owner" && window.LMS_APP && window.LMS_APP.clearSheetsCreds) {
+      window.LMS_APP.clearSheetsCreds();
+    }
     refreshChips();
     await pullLogs();
     if (window.LMS_APP && window.LMS_APP.rerender) window.LMS_APP.rerender();
@@ -261,7 +283,8 @@ onAuthStateChanged(auth, async function (user) {
     }
     localStorage.setItem(LAST_UID_KEY, user.uid);
     const nickFromAuth = normNickname(user.displayName);
-    me = { uid: user.uid, username: username, nickname: nickFromAuth || normNickname(pendingNickname) || username };
+    const bootstrapRole = OWNER_USERNAMES.indexOf(username) !== -1 ? "owner" : "learner";
+    me = { uid: user.uid, username: username, nickname: nickFromAuth || normNickname(pendingNickname) || username, role: bootstrapRole };
     pendingNickname = "";
     closeModal();
     await pullAndMerge(user.uid, username);
@@ -294,6 +317,7 @@ function injectStyles() {
     ".lms-acc-chip.on .lms-acc-avatar{background:linear-gradient(135deg,#34d399,#0ea371);color:#04231a}" +
     ".lms-acc-chip .lms-acc-name{max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
     ".lms-guide-pill{width:34px;padding:0;justify-content:center;font-size:13.5px;font-weight:800;color:#cbd5e1}" +
+    ".lms-role-badge{display:inline-block;font-size:10.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;padding:2px 7px;border-radius:999px;background:rgba(52,211,153,.18);color:#6ee7b7;border:1px solid rgba(52,211,153,.4);margin-left:6px}" +
     ".lms-card{width:100%;max-width:400px;background:#161b26;color:#e5e9f0;border:1px solid #2a3242;border-radius:14px;padding:22px 22px 18px;box-shadow:0 18px 50px rgba(0,0,0,.5)}" +
     ".lms-card h3{margin:0 0 4px;font-size:18px}" +
     ".lms-card p.lms-sub{margin:0 0 14px;font-size:12.5px;color:#9aa5b8;line-height:1.5}" +
@@ -362,7 +386,8 @@ function renderModal() {
       '<div class="lms-card">' +
         '<h3>Akunmu</h3>' +
         '<p class="lms-sub">Progresmu tersimpan di akun ini dan disinkronkan antarperangkat.</p>' +
-        '<div class="lms-profile">Username: <strong>' + escapeHtml(me.username) + '</strong><br>' +
+        '<div class="lms-profile">Username: <strong>' + escapeHtml(me.username) + '</strong>' +
+          (isOwnerMode() ? ' <span class="lms-role-badge">Pemilik</span>' : '') + '<br>' +
           'Status: <span id="lms-cloud-status">' + statusText(lastStatus) + '</span></div>' +
         '<label for="lms-nickname">Nama panggilan</label>' +
         '<div class="lms-nick-row">' +

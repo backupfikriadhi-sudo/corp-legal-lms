@@ -438,7 +438,8 @@
   // --------------------------------------------------------------------------
   function isSheetsOwnerMode() {
     if (window.LMS_CLOUD && typeof window.LMS_CLOUD.isOwnerMode === 'function') return window.LMS_CLOUD.isOwnerMode();
-    return true;
+    // sebelum modul cloud siap, anggap bukan pemilik (aman untuk tamu / perangkat bersama)
+    return false;
   }
 
   function isSheetsConfigured() {
@@ -458,6 +459,9 @@
     return data;
   }
 
+  // Impor katalog mentah dari Google Sheets (khusus pemilik, manual): hanya kode, judul, modul,
+  // target, dan tautan sumber mentah (Google Docs). Status belajar, streak, pengaturan, dan Log
+  // Harian TIDAK diimpor/ditimpa — semua data belajar bersumber dari Firestore akun.
   async function syncFromSheets(silent) {
     if (!isSheetsConfigured()) {
       if (!silent) {
@@ -476,64 +480,62 @@
       const res = await fetch(fullUrl, { method: 'GET', redirect: 'follow' });
       const data = await res.json();
       if (!data || !data.ok) {
-        throw new Error((data && data.error) || 'Gagal membaca data dari Google Sheets.');
+        throw new Error((data && data.error) || 'Gagal membaca katalog dari Google Sheets.');
       }
 
       if (Array.isArray(data.units) && data.units.length) {
-        state.units = data.units;
+        const prevByCode = {};
+        state.units.forEach(function(u) { prevByCode[String(u.code).toUpperCase()] = u; });
+        state.units = data.units.map(function(row) {
+          const prev = prevByCode[String(row.code || '').toUpperCase()] || {};
+          return Object.assign({}, row, {
+            code: row.code,
+            moduleNum: row.moduleNum,
+            module: row.module,
+            title: row.title,
+            target: row.target,
+            materialLink: row.materialLink || prev.materialLink || '',
+            workspaceLink: row.workspaceLink || prev.workspaceLink || '',
+            // bidang belajar selalu milik lokal/Firestore, bukan Sheets
+            status: prev.status || 'Backlog',
+            sessions: Number(prev.sessions) || 0,
+            minutes: Number(prev.minutes) || 0,
+            lastStudied: prev.lastStudied || ''
+          });
+        });
       }
-      if (Array.isArray(data.modules)) state.syncedModules = data.modules;
-      if (data.kpi) state.kpiOverride = data.kpi;
-      if (data.streak) state.streak = data.streak;
       if (data.referensi) state.referensi = data.referensi;
-      if (Array.isArray(data.recentLogs)) state.recentLogs = data.recentLogs;
       state.spreadsheetName = data.spreadsheetName || '';
-      state.syncedAt = data.syncedAt || new Date().toISOString();
+      state.syncedAt = new Date().toISOString();
       saveState();
 
       if (!silent) {
-        showToast('Sinkronisasi berhasil: ' + state.units.length + ' unit dimuat dari "' + (state.spreadsheetName || 'Google Sheets') + '".', 'success');
+        showToast('Katalog diimpor: ' + state.units.length + ' baris (judul & tautan sumber) dari "' + (state.spreadsheetName || 'Google Sheets') + '". Status belajar tidak diubah.', 'success');
       }
     } catch (err) {
-      if (!silent) showToast('Sync gagal: ' + err.message, 'error');
+      if (!silent) showToast('Impor katalog gagal: ' + err.message, 'error');
     } finally {
       ui.syncing = false;
       render();
     }
   }
 
-  async function postToSheets(payloadObj) {
-    if (!isSheetsConfigured()) {
-      return { ok: false, offline: true, error: 'Google Sheets belum dikonfigurasi.' };
-    }
-    const url = state.settings.sheetsUrl.trim();
-    const token = state.settings.sheetsToken.trim();
-    const body = JSON.stringify({ ...payloadObj, token: token });
+  function applySheetsCreds(url, token) {
+    const nextUrl = String(url || '').trim();
+    const nextToken = String(token || '').trim();
+    if (state.settings.sheetsUrl === nextUrl && state.settings.sheetsToken === nextToken) return;
+    state.settings.sheetsUrl = nextUrl;
+    state.settings.sheetsToken = nextToken;
+    saveState();
+    renderTopSyncIndicators();
+  }
 
-    // Content-Type: text/plain;charset=utf-8 wajib untuk menghindari CORS preflight di Apps Script
-    const res = await fetch(url, {
-      method: 'POST',
-      redirect: 'follow',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: body
-    });
-    const data = await res.json();
-    if (!data || !data.ok) {
-      throw new Error((data && data.error) || 'Permintaan POST ke Apps Script gagal.');
-    }
-
-    if (data.sync) {
-      if (data.sync.kpi) state.kpiOverride = data.sync.kpi;
-      if (data.sync.streak) state.streak = data.sync.streak;
-      if (Array.isArray(data.sync.modules)) state.syncedModules = data.sync.modules;
-      if (data.sync.updatedUnit) {
-        const idx = state.units.findIndex(function(u) { return u.code.toUpperCase() === data.sync.updatedUnit.code.toUpperCase(); });
-        if (idx !== -1) state.units[idx] = data.sync.updatedUnit;
-      }
-      state.syncedAt = new Date().toISOString();
-      saveState();
-    }
-    return data;
+  function clearSheetsCreds() {
+    if (!state.settings.sheetsUrl && !state.settings.sheetsToken) return;
+    state.settings.sheetsUrl = '';
+    state.settings.sheetsToken = '';
+    saveState();
+    renderTopSyncIndicators();
   }
 
   function renderTopSyncIndicators() {
@@ -686,8 +688,8 @@
             '<span class="nav-pill streak-pill" title="Study Streak (WIB)">&#128293; ' + streakVal + ' Hari</span>' +
             '<button type="button" class="nav-pill timer-pill ' + (ui.timer.running ? 'running' : '') + '" data-timer-pill id="btn-toggle-timer" title="Klik untuk Mulai/Jeda Focus Timer">&#9201; <span data-timer-display>' + formatTimer(ui.timer.secondsLeft) + '</span></button>' +
             '<button type="button" class="nav-pill" id="btn-toggle-theme" title="Ganti Obsidian Dark / Editorial Warm Light">' + themeIcon + '</button>' +
-            (isSheetsOwnerMode() ? '<button type="button" class="nav-pill sync-pill ' + (isSheetsConfigured() ? 'connected' : '') + '" id="btn-sync-sheets"><span class="sync-dot ' + dotCls + '"></span><span class="nav-label">Sync Sheets</span></button>' : '') +
-            '<button type="button" class="nav-pill" id="btn-open-settings" title="Pengaturan Focus Timer &amp; Google Sheets">&#9881;<span class="nav-label">Settings</span></button>' +
+            (isSheetsOwnerMode() ? '<button type="button" class="nav-pill sync-pill ' + (isSheetsConfigured() ? 'connected' : '') + '" id="btn-sync-sheets" title="Impor katalog mentah dari Google Sheets (khusus pemilik)"><span class="sync-dot ' + dotCls + '"></span><span class="nav-label">Impor Katalog</span></button>' : '') +
+            '<button type="button" class="nav-pill" id="btn-open-settings" title="Pengaturan">&#9881;<span class="nav-label">Settings</span></button>' +
             guidePillHtml() +
             accountChipHtml() +
           '</div>' +
@@ -716,11 +718,7 @@
               '<span class="eyebrow">Modul ' + heroUnit.moduleNum + ' &middot; ' + esc(heroUnit.target || 'Sesi Berjalan') + '</span>' +
             '</div>' +
             '<h1 class="hero-title">' + esc(heroUnit.title) + '</h1>' +
-            '<p class="hero-desc">Fokus sesi aktif Anda. Selesaikan seluruh tab belajar, lulus Kuis Presisi (&ge;80%), dan lengkapi ' +
-              (isSheetsOwnerMode()
-                ? 'Uji Kritis Sokratik untuk membuka Completion Gate &amp; sinkronisasi otomatis ke Google Sheets.'
-                : 'rubrik analisis kasus pada Kunci 2 untuk membuka Completion Gate.') +
-            '</p>' +
+            '<p class="hero-desc">Fokus sesi aktif Anda. Selesaikan seluruh tab belajar, lulus Kuis Presisi (&ge;80%), dan lengkapi rubrik analisis kasus pada Kunci 2 untuk membuka Completion Gate.</p>' +
           '</div>' +
           '<div class="hero-progress-wrap">' +
             '<div class="hero-progress-meta">' +
@@ -754,8 +752,8 @@
             '<div class="kpi-val">' + kpi.totalHours.toFixed(1) + ' Jam</div>' +
             '<div class="kpi-label">Total Durasi Belajar</div>' +
             '<div class="kpi-sub">' + (state.syncedAt
-              ? 'Tersinkron: ' + new Date(state.syncedAt).toLocaleString('id-ID')
-              : (isSheetsOwnerMode() ? 'Mode lokal (belum disinkron ke Sheets)' : 'Tersimpan di perangkat ini')) + '</div>' +
+              ? 'Katalog diimpor: ' + new Date(state.syncedAt).toLocaleString('id-ID')
+              : (isSheetsOwnerMode() ? 'Mode lokal (belum impor katalog)' : 'Tersimpan di perangkat ini')) + '</div>' +
           '</div>' +
         '</div>' +
         '<div class="kpi-card">' +
@@ -892,7 +890,7 @@
       );
     }).join('') : '<div class="sync-notice-box"><div><strong>Tidak ada unit pada filter ini.</strong><div class="kpi-sub">' +
       (isSheetsOwnerMode()
-        ? 'Ubah filter di atas atau tekan Sync Sheets untuk menarik seluruh 220 baris silabus dari Google Sheets Anda.'
+        ? 'Ubah filter di atas atau tekan Impor Katalog untuk menarik daftar mentah dari Spreadsheet Master_Silabus.'
         : 'Ubah filter di atas untuk melihat unit lain pada modul ini.') +
       '</div></div></div>';
 
@@ -901,10 +899,10 @@
       ? (isSheetsOwnerMode()
           ? '<div class="sync-notice-box">' +
               '<div>' +
-                '<strong>' + missingCount + ' judul sub-materi lainnya pada Modul ' + mod.id + ' siap ditarik live dari Google Sheets.</strong>' +
-                '<div class="kpi-sub">Hubungkan URL Apps Script &amp; Secret Token di menu Settings, lalu klik Sync Sheets agar seluruh 220 judul Master_Silabus tampil otomatis.</div>' +
+                '<strong>' + missingCount + ' sub-materi lain pada Modul ' + mod.id + ' belum tersedia.</strong>' +
+                '<div class="kpi-sub">Katalog mentah (judul &amp; tautan sumber Google Docs) bisa diperbarui lewat Settings &rarr; Impor Katalog.</div>' +
               '</div>' +
-              '<button type="button" class="btn btn-primary btn-sm" id="btn-sync-from-module">Sync Sheets Sekarang</button>' +
+              '<button type="button" class="btn btn-primary btn-sm" id="btn-sync-from-module">Impor Katalog</button>' +
             '</div>'
           : '<div class="sync-notice-box">' +
               '<div>' +
@@ -1537,15 +1535,11 @@
         '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-top:18px;padding-top:16px;border-top:1px solid var(--border-subtle)">' +
           '<div class="kpi-sub">' +
             (gate.key1Passed && gate.key2Passed
-              ? (isSheetsOwnerMode()
-                  ? 'Kedua kunci terbuka! Klik tombol di kanan untuk menandai unit Selesai &amp; otomatis mengirim baris baru ke Google Sheets.'
-                  : 'Kedua kunci terbuka! Klik tombol di kanan untuk menandai unit Selesai &amp; mencatatnya di Log Harian.')
+              ? 'Kedua kunci terbuka! Klik tombol di kanan untuk menandai unit Selesai &amp; mencatatnya di Log Harian.'
               : 'Lengkapi Kunci 1 (Kuis &ge;80%) dan Kunci 2 (Rubrik 4 kolom tiap kasus + tautan evaluasi https://...) untuk membuka tombol kelulusan.') +
           '</div>' +
           '<button type="button" class="btn btn-success" id="btn-complete-unit" ' + (gate.key1Passed && gate.key2Passed ? '' : 'disabled') + '>' +
-            (isSheetsOwnerMode()
-              ? (us.completedGate ? '&#10003; Unit Lulus — Kirim Ulang Sync ke Sheets' : '&#10003; Tandai Unit Selesai &amp; Sync ke Sheets')
-              : (us.completedGate ? '&#10003; Unit Sudah Lulus' : '&#10003; Tandai Unit Selesai &amp; Catat di Log Harian')) +
+            (us.completedGate ? '&#10003; Unit Sudah Lulus' : '&#10003; Tandai Unit Selesai &amp; Catat di Log Harian') +
           '</button>' +
         '</div>' +
       '</section>'
@@ -1621,7 +1615,7 @@
         '</div>';
     } else if (ui.settingsTab === 'sheets') {
       body.innerHTML =
-        '<p class="sim-sub" style="margin-bottom:14px">Hubungkan Web LMS ini ke Spreadsheet <strong>Master Silabus &amp; Tracker Belajar</strong> akun Google utama Anda melalui Google Apps Script (<code>apps-script/Code.gs</code>). Kredensial hanya disimpan lokal di browser perangkat ini.</p>' +
+        '<p class="sim-sub" style="margin-bottom:14px">Impor <strong>katalog mentah</strong> dari Spreadsheet Master_Silabus melalui Google Apps Script (<code>apps-script/Code.gs</code>): kode unit, judul, modul, target, dan tautan sumber Google Docs. Status belajar, streak, dan Log Harian tidak diambil dari Sheets — semuanya tersimpan di akun ini. Kredensial disimpan di dokumen akunmu (hanya terlihat saat kamu masuk sebagai pemilik).</p>' +
         '<div class="form-grid">' +
           '<div class="field full"><label>Web App URL Apps Script</label><input type="url" id="set-sheets-url" placeholder="https://script.google.com/macros/s/.../exec" value="' + esc(s.sheetsUrl) + '" /></div>' +
           '<div class="field full"><label>Secret Token (CLMS-...)</label><input type="password" id="set-sheets-token" placeholder="Tempel token dari setupGenerateAndSaveToken()" value="' + esc(s.sheetsToken) + '" /></div>' +
@@ -1630,7 +1624,7 @@
         '<div style="display:flex;flex-wrap:wrap;gap:8px">' +
           '<button type="button" class="btn btn-primary btn-sm" id="btn-save-sheets">Simpan Kredensial</button>' +
           '<button type="button" class="btn btn-secondary btn-sm" id="btn-ping-sheets">Uji Koneksi (Ping)</button>' +
-          '<button type="button" class="btn btn-success btn-sm" id="btn-sync-now-modal">Tarik 220 Unit Sekarang</button>' +
+          '<button type="button" class="btn btn-success btn-sm" id="btn-sync-now-modal">Impor Katalog Sekarang</button>' +
         '</div>';
     } else if (ui.settingsTab === 'log') {
       const logs = (state.recentLogs || []).slice().sort(function(a, b) {
@@ -1723,7 +1717,7 @@
         state.settings.sheetsToken = document.getElementById('set-sheets-token').value.trim();
         saveState();
         renderTopSyncIndicators();
-        showToast('Kredensial Google Sheets disimpan lokal.', 'success');
+        showToast('Kredensial impor katalog disimpan ke akunmu.', 'success');
       });
     }
     const pingBtn = document.getElementById('btn-ping-sheets');
@@ -1812,7 +1806,7 @@
     const clearBtn = document.getElementById('btn-clear-local');
     if (clearBtn) {
       clearBtn.addEventListener('click', function() {
-        if (!confirm('Hapus seluruh cache lokal di browser ini? Data di Google Sheets tidak akan terhapus.')) return;
+        if (!confirm('Hapus seluruh cache lokal di browser ini? Progres di akun tidak akan terhapus.')) return;
         localStorage.removeItem(STORAGE_KEY);
         state = getDefaultState();
         applyTheme();
@@ -2292,10 +2286,9 @@
           return;
         }
         completeBtn.disabled = true;
-        completeBtn.textContent = 'Menyimpan & Sinkronisasi...';
+        completeBtn.textContent = 'Menyimpan...';
 
         const dur = Math.max(1, Number((document.getElementById('input-log-duration') || {}).value) || us.durationMinutes || 60);
-        const notes = (unit.logHarianPoints || []).map(function(p) { return '- ' + p; }).join(' ');
 
         // Update local state immediately
         us.completedGate = true;
@@ -2324,34 +2317,9 @@
         saveState();
         if (window.LMS_CLOUD && typeof window.LMS_CLOUD.addLog === 'function') window.LMS_CLOUD.addLog(logEntry);
 
-        // Sync to Google Sheets via Apps Script POST
-        if (isSheetsConfigured()) {
-          try {
-            await postToSheets({
-              action: 'complete_unit',
-              code: unit.code,
-              status: 'Selesai',
-              activity: us.activity || unit.defaultActivity || 'Bedah Kasus / Putusan',
-              durationMinutes: dur,
-              comprehension: us.comprehension || '4 - Paham Baik',
-              quizScore: us.quizScore,
-              notes: notes,
-              portfolioLink: us.evalLink.trim(),
-              workspaceUrl: window.location.href
-            });
-            playChime();
-            showToast('Unit ' + unit.code + ' LULUS & otomatis tersinkron ke Master_Silabus + Log_Harian!', 'success');
-          } catch (err) {
-            showToast('Unit lulus tersimpan lokal, tetapi gagal sync ke Sheets: ' + err.message, 'warn');
-          }
-        } else if (!isSheetsOwnerMode()) {
-          playChime();
-          const acc = currentAccount();
-          showToast('Unit ' + unit.code + ' LULUS. ' + (acc ? 'Tercatat di Log Harian akunmu.' : 'Tersimpan di browser ini — masuk agar log ikut tersimpan di akunmu.'), 'success');
-        } else {
-          playChime();
-          showToast('Unit ' + unit.code + ' LULUS (tersimpan lokal). Pasang Apps Script di Settings untuk auto-sync ke Sheets.', 'success');
-        }
+        playChime();
+        const acc = currentAccount();
+        showToast('Unit ' + unit.code + ' LULUS. ' + (acc ? 'Tercatat di Log Harian akunmu.' : 'Tersimpan di browser ini — masuk agar log ikut tersimpan di akunmu.'), 'success');
         render();
       });
     }
@@ -2459,6 +2427,9 @@
     state.streak = { currentDays: 0, longestDays: 0, studiedToday: false, lastStudyDate: '' };
     state.recentLogs = [];
     state.kpiOverride = null;
+    // kredensial Apps Script pemilik tidak boleh tertinggal di browser bersama setelah logout
+    state.settings.sheetsUrl = '';
+    state.settings.sheetsToken = '';
     saveState();
     render();
   }
@@ -2490,6 +2461,8 @@
     resetProgress: resetLocalProgress,
     touchStudyDay: touchStudyDay,
     isUnitReady: isUnitReady,
+    applySheetsCreds: applySheetsCreds,
+    clearSheetsCreds: clearSheetsCreds,
     hasSheetsCreds: function() {
       return Boolean(state.settings.sheetsUrl && state.settings.sheetsUrl.trim() && state.settings.sheetsToken && state.settings.sheetsToken.trim());
     },
@@ -2511,11 +2484,14 @@
   }
 
   // Boot
+  // Migrasi 31 Des: Sheets bukan lagi sumber status/kpi/streak — bersihkan sisa data tracker.
+  if (state.syncedModules || state.kpiOverride) {
+    state.syncedModules = null;
+    state.kpiOverride = null;
+    saveState();
+  }
   applyTheme();
   handleRouteChange();
-  if (isSheetsConfigured()) {
-    syncFromSheets(true);
-  }
   if (navigator.onLine !== false) {
     const startPrefetch = function() { setTimeout(prefetchReadyUnits, 2500); };
     if (window.requestIdleCallback) window.requestIdleCallback(startPrefetch, { timeout: 6000 });
