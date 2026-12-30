@@ -9,6 +9,8 @@ import {
   sendEmailVerification, sendPasswordResetEmail, verifyBeforeUpdateEmail, EmailAuthProvider, reauthenticateWithCredential
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 import { getFirestore, doc, getDoc, setDoc, addDoc, collection, getDocs, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app-check.js";
+import { getAI, getGenerativeModel, GoogleAIBackend } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-ai.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyCokDihwCrn_61JzrNqAnwBBHmSUiAv2jc",
@@ -28,8 +30,65 @@ const SAVE_DEBOUNCE_MS = 2200;
 const TIMER_KEYS = ["timerPreset", "focusMinutes", "breakMinutes", "soundEnabled", "autoStartTimer"];
 
 const app = initializeApp(firebaseConfig);
+/* App Check (Fraud Defense / reCAPTCHA Enterprise) — wajib untuk Firebase AI Logic.
+   Site key bersifat publik (dipasang di browser); secret tidak dipakai di klien. */
+const APP_CHECK_SITE_KEY = "6LeCZVQuAAAAAItLjC7xvC0YUxAnWZG8GZn-irM";
+try {
+  initializeAppCheck(app, {
+    provider: new ReCaptchaEnterpriseProvider(APP_CHECK_SITE_KEY),
+    isTokenAutoRefreshEnabled: true
+  });
+} catch (e) {
+  console.warn("[cloud] App Check gagal diinisialisasi:", e && e.message || e);
+}
 const auth = getAuth(app);
 const db = getFirestore(app);
+
+/* Firebase AI Logic (Gemini Developer API, free tier) — dipakai untuk Uji Kritis Kunci 2. */
+const AI_MODELS = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.5-flash-lite"];
+const AI_SYSTEM_PROMPT = [
+  "Kamu adalah penguji kritis hukum korporasi Indonesia (mode red-team) untuk sebuah LMS.",
+  "Kamu menerima jawaban rubrik analisis kasus seorang peserta. Nilailah dengan keras, jujur, dan spesifik.",
+  "Format jawaban (Bahasa Indonesia, markdown ringkas, maksimal sekitar 400 kata):",
+  "1) Baris pertama: **Skor Kesiapan Praktik: X/5** — X bilangan bulat 1-5.",
+  "2) Untuk setiap soal bernomor: '### Soal N', lalu empat butir: Dasar hukum, Fakta kunci, Benturan norma/risiko, Langkah mitigasi.",
+  "   Setiap butir diawali penanda ✓ (kuat), Δ (perlu dipertajam), atau ✗ (salah/kosong) lalu satu-dua kalimat koreksi konkret.",
+  "3) '### Kesalahan fatal & pasal terlewat' — daftar ringkas bila ada.",
+  "4) '### Revisi konkret' — maksimal 3 langkah perbaikan.",
+  "Aturan: jangan memuji tanpa dasar; jangan mengarang nomor pasal, ayat, atau putusan — bila ragu tulis 'perlu verifikasi'.",
+  "Jawab langsung tanpa pembuka basa-basi."
+].join(" ");
+let aiInstance = null;
+function getAiModelInstance(modelName) {
+  if (!aiInstance) aiInstance = getAI(app, { backend: new GoogleAIBackend() });
+  return getGenerativeModel(aiInstance, { model: modelName, systemInstruction: AI_SYSTEM_PROMPT });
+}
+async function evaluateWithAI(promptText) {
+  const prompt = String(promptText || "").trim();
+  if (!prompt) return { ok: false, error: "Teks jawaban kosong." };
+  let lastErr = null;
+  for (let i = 0; i < AI_MODELS.length; i++) {
+    const modelName = AI_MODELS[i];
+    try {
+      const model = getAiModelInstance(modelName);
+      const result = await model.generateContent(prompt);
+      const text = result && result.response && result.response.text ? result.response.text() : "";
+      if (!String(text || "").trim()) { lastErr = new Error("Balasan model kosong."); continue; }
+      return { ok: true, text: String(text).trim(), model: modelName };
+    } catch (e) {
+      lastErr = e;
+      const msg = (e && e.message) || String(e);
+      console.warn("[cloud] AI Logic gagal (" + modelName + "):", msg);
+      if (!/not found|NOT_FOUND|is not found|model/i.test(msg)) break; // error selain nama model: berhenti
+    }
+  }
+  const cause = (lastErr && lastErr.message) || String(lastErr || "unknown");
+  let friendly = "Gagal menghubungi AI: " + cause;
+  if (/app-check|appcheck|attestation|recaptcha/i.test(cause)) friendly = "Gagal verifikasi App Check. Muat ulang halaman lalu coba lagi. (" + cause + ")";
+  else if (/quota|RESOURCE_EXHAUSTED|429|rate/i.test(cause)) friendly = "Kuota gratis Gemini habis atau terlalu cepat. Coba lagi beberapa saat, atau pakai tombol salin paket ke Gemini.";
+  else if (/permission|403|unauthorized|api key/i.test(cause)) friendly = "Permintaan AI ditolak server. (" + cause + ")";
+  return { ok: false, error: friendly };
+}
 
 let me = null;            // { uid, email, username, nickname, role, emailVerified, legacy } | null
 let saveTimer = null;
@@ -702,7 +761,8 @@ window.LMS_CLOUD = {
   currentUser: function () { return me; },
   chipHtml: chipHtml,
   refreshChips: refreshChips,
-  addLog: addLog
+  addLog: addLog,
+  evaluateWithAI: evaluateWithAI
 };
 
 /* ------------------------------- boot ------------------------------------ */

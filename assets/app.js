@@ -1379,8 +1379,16 @@
     const allCaseAnswered = qs.every(function(q) { return rubricAnswered(us, q.id); });
     const linkStr = String(us.evalLink || '').trim();
     const validLink = /^https?:\/\/.+/i.test(linkStr);
-    const key2Passed = allCaseAnswered && validLink;
-    return { key1Passed: key1Passed, key2Passed: key2Passed, allCaseAnswered: allCaseAnswered, validLink: validLink, answeredCases: answeredCases, totalCases: qs.length };
+    const aiText = String((us.aiEval && us.aiEval.text) || '').trim();
+    const aiDone = aiText.length >= 40;
+    const key2Passed = allCaseAnswered && (validLink || aiDone);
+    return { key1Passed: key1Passed, key2Passed: key2Passed, allCaseAnswered: allCaseAnswered, validLink: validLink, aiDone: aiDone, answeredCases: answeredCases, totalCases: qs.length };
+  }
+
+  function aiEvalHtml(text) {
+    return esc(String(text || ''))
+      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+      .replace(/^### (.+)$/gm, '<strong>$1</strong>');
   }
 
   function renderTabGate(unit, us) {
@@ -1478,8 +1486,8 @@
         '<div class="gate-key-card ' + (gate.key2Passed ? 'unlocked' : '') + '">' +
           '<div>' +
             '<span class="eyebrow">Kunci 2 &middot; Rubrik Analisis Kasus</span>' +
-            '<div style="font-weight:700">Rubrik 4 Kolom per Soal + Tautan Evaluasi</div>' +
-            '<div class="kpi-sub">' + (gate.allCaseAnswered ? 'Rubrik kasus lengkap (' + gate.answeredCases + '/' + gate.totalCases + ')' : 'Rubrik kasus ' + gate.answeredCases + '/' + gate.totalCases + ' soal lengkap') + ' &middot; ' + (gate.validLink ? 'URL Evaluasi terverifikasi' : 'Tempel URL Share Chat/Docs') + '</div>' +
+            '<div style="font-weight:700">Rubrik 4 Kolom per Soal + Uji Kritis AI</div>' +
+            '<div class="kpi-sub">' + (gate.allCaseAnswered ? 'Rubrik kasus lengkap (' + gate.answeredCases + '/' + gate.totalCases + ')' : 'Rubrik kasus ' + gate.answeredCases + '/' + gate.totalCases + ' soal lengkap') + ' &middot; ' + (gate.aiDone ? 'Uji Kritis AI selesai' : (gate.validLink ? 'URL Evaluasi terverifikasi' : 'Nilai dengan AI atau tempel URL evaluasi')) + '</div>' +
           '</div>' +
           '<span class="status-pill ' + (gate.key2Passed ? 'selesai' : 'target') + '">' + (gate.key2Passed ? 'TERBUKA' : 'TERKUNCI') + '</span>' +
         '</div>' +
@@ -1508,15 +1516,21 @@
           '<p style="margin:0 0 10px">' + esc(cs.intro) + '</p>' +
           (cs.plans || []).map(function(pl) { return '<p style="margin:0 0 8px">' + esc(pl) + '</p>'; }).join('') +
         '</div>' +
-        '<p class="kpi-sub" style="margin:0 0 12px">Isi keempat kolom untuk setiap pertanyaan (min. ' + RUBRIC_MIN_CHARS + ' karakter per kolom): dasar hukum, fakta kunci, benturan norma/risiko, dan langkah mitigasi. Kunci 2 terbuka bila seluruh kolom terisi dan tautan evaluasi valid.</p>' +
+        '<p class="kpi-sub" style="margin:0 0 12px">Isi keempat kolom untuk setiap pertanyaan (min. ' + RUBRIC_MIN_CHARS + ' karakter per kolom): dasar hukum, fakta kunci, benturan norma/risiko, dan langkah mitigasi. Kunci 2 terbuka bila seluruh kolom terisi lalu klik <strong>Nilai dengan AI</strong> (atau tempel tautan evaluasi manual yang valid).</p>' +
         caseQuestionsHtml +
-        '<div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:18px">' +
-          '<button type="button" class="btn btn-primary" id="btn-copy-gemini-bridge">&#128203; Salin Paket Evaluasi Red-Team &amp; Buka Gemini</button>' +
+        '<div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:10px">' +
+          '<button type="button" class="btn btn-primary" id="btn-ai-eval">&#129302; Nilai dengan AI (Gemini)</button>' +
+          '<button type="button" class="btn btn-secondary" id="btn-copy-gemini-bridge">&#128203; Salin Paket Evaluasi Red-Team &amp; Buka Gemini</button>' +
           '<button type="button" class="btn btn-secondary" id="btn-copy-analysis-only">Salin Analisis Saja</button>' +
+        '</div>' +
+        '<div class="kpi-sub" id="ai-eval-status" style="margin:0 0 10px">Tombol AI menilai keempat kolom rubrikmu langsung di halaman ini. Jawaban dikirim ke Google Gemini; umpan baliknya bersifat awal dan bisa keliru — tinjau ulang secara kritis.</div>' +
+        '<div class="dossier-box" id="ai-eval-box" style="' + (gate.aiDone ? '' : 'display:none;') + 'margin-bottom:16px">' +
+          '<div class="eyebrow" style="margin-bottom:6px">Hasil Uji Kritis AI' + (gate.aiDone && us.aiEval && us.aiEval.at ? ' &middot; ' + new Date(us.aiEval.at).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : '') + '</div>' +
+          '<div id="ai-eval-text" style="white-space:pre-wrap;line-height:1.55">' + (gate.aiDone ? aiEvalHtml(us.aiEval.text) : '') + '</div>' +
         '</div>' +
         '<div class="form-grid">' +
           '<div class="field full">' +
-            '<label>Tautan Hasil Evaluasi Gemini / Google Docs Portofolio (Wajib URL https://... untuk Kunci 2)</label>' +
+            '<label>Tautan Hasil Evaluasi Gemini / Google Docs Portofolio (opsional bila sudah dinilai AI; bila diisi, wajib URL https://...)</label>' +
             '<input type="url" id="input-eval-link" placeholder="https://gemini.google.com/share/... atau https://docs.google.com/document/d/..." value="' + esc(us.evalLink) + '" />' +
           '</div>' +
           '<div class="field"><label>Jenis Aktivitas (Log_Harian)</label><select id="input-log-activity">' + actOpts + '</select></div>' +
@@ -1536,7 +1550,7 @@
           '<div class="kpi-sub">' +
             (gate.key1Passed && gate.key2Passed
               ? 'Kedua kunci terbuka! Klik tombol di kanan untuk menandai unit Selesai &amp; mencatatnya di Log Harian.'
-              : 'Lengkapi Kunci 1 (Kuis &ge;80%) dan Kunci 2 (Rubrik 4 kolom tiap kasus + tautan evaluasi https://...) untuk membuka tombol kelulusan.') +
+              : 'Lengkapi Kunci 1 (Kuis &ge;80%) dan Kunci 2 (Rubrik 4 kolom tiap kasus + penilaian AI atau tautan evaluasi https://...) untuk membuka tombol kelulusan.') +
           '</div>' +
           '<button type="button" class="btn btn-success" id="btn-complete-unit" ' + (gate.key1Passed && gate.key2Passed ? '' : 'disabled') + '>' +
             (us.completedGate ? '&#10003; Unit Sudah Lulus' : '&#10003; Tandai Unit Selesai &amp; Catat di Log Harian') +
@@ -2266,6 +2280,44 @@
     if (copyOnlyBtn) {
       copyOnlyBtn.addEventListener('click', function() {
         copyText(buildGeminiRedTeamPrompt(unit, us), 'Analisis kasus berhasil disalin.');
+      });
+    }
+
+    const aiBtn = document.getElementById('btn-ai-eval');
+    if (aiBtn) {
+      aiBtn.addEventListener('click', async function() {
+        const gateNow = evaluateGateStatus(unit, us);
+        if (!gateNow.allCaseAnswered) {
+          showToast('Lengkapi keempat kolom rubrik untuk setiap soal dulu (min. ' + RUBRIC_MIN_CHARS + ' karakter per kolom).', 'warn');
+          return;
+        }
+        if (!window.LMS_CLOUD || typeof window.LMS_CLOUD.evaluateWithAI !== 'function') {
+          showToast('Lapisan cloud belum termuat. Muat ulang halaman lalu coba lagi.', 'warn');
+          return;
+        }
+        const statusEl = document.getElementById('ai-eval-status');
+        aiBtn.disabled = true;
+        aiBtn.textContent = 'Menilai...';
+        if (statusEl) statusEl.textContent = 'Mengirim jawaban ke Gemini, tunggu beberapa detik...';
+        try {
+          const res = await window.LMS_CLOUD.evaluateWithAI(buildGeminiRedTeamPrompt(unit, us));
+          if (res && res.ok) {
+            us.aiEval = { text: res.text, model: res.model || '', at: Date.now() };
+            saveState();
+            showToast('Uji Kritis AI selesai — tinjau hasilnya di halaman ini.', 'success');
+            render();
+            return;
+          }
+          const errMsg = (res && res.error) || 'Gagal.';
+          if (statusEl) statusEl.textContent = errMsg;
+          showToast('AI gagal: ' + errMsg, 'warn');
+        } catch (e) {
+          const msg = (e && e.message) || String(e);
+          if (statusEl) statusEl.textContent = 'Gagal: ' + msg;
+          showToast('AI gagal dipanggil.', 'warn');
+        }
+        aiBtn.disabled = false;
+        aiBtn.textContent = '\u{1F916} Nilai dengan AI (Gemini)';
       });
     }
 
