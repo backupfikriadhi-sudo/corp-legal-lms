@@ -45,7 +45,7 @@ const auth = getAuth(app);
 const db = getFirestore(app);
 
 /* Firebase AI Logic (Gemini Developer API, free tier) — dipakai untuk Uji Kritis Kunci 2. */
-const AI_MODELS = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.5-flash-lite"];
+const AI_MODELS = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash"];
 const AI_SYSTEM_PROMPT = [
   "Kamu adalah penguji kritis hukum korporasi Indonesia (mode red-team) untuk sebuah LMS.",
   "Kamu menerima jawaban rubrik analisis kasus seorang peserta. Nilailah dengan keras, jujur, dan spesifik.",
