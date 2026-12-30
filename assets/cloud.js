@@ -32,7 +32,7 @@ const TIMER_KEYS = ["timerPreset", "focusMinutes", "breakMinutes", "soundEnabled
 const app = initializeApp(firebaseConfig);
 /* App Check (Fraud Defense / reCAPTCHA Enterprise) — wajib untuk Firebase AI Logic.
    Site key bersifat publik (dipasang di browser); secret tidak dipakai di klien. */
-const APP_CHECK_SITE_KEY = "6LeCZVQuAAAAAItLjC7xvC0YUxAnWZG8GZn-irM";
+const APP_CHECK_SITE_KEY = "6LeCZVQuAAAAAITtLjC7xvC0YUxAnWZG8GZn-irM";
 try {
   initializeAppCheck(app, {
     provider: new ReCaptchaEnterpriseProvider(APP_CHECK_SITE_KEY),
