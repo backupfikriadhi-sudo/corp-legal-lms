@@ -368,6 +368,10 @@
       return isUnitReady(u.code) && u.status === 'Sedang Dipelajari';
     });
     if (activeReady) return activeReady;
+    const nextReady = state.units.find(function(u) {
+      return isUnitReady(u.code) && u.status !== 'Selesai';
+    });
+    if (nextReady) return nextReady;
     const anyReady = state.units.find(function(u) { return isUnitReady(u.code); });
     if (anyReady) return anyReady;
     return state.units[0] || null;
@@ -1501,6 +1505,36 @@
           '<button type="button" class="btn btn-secondary btn-sm" id="btn-ping-sheets">Uji Koneksi (Ping)</button>' +
           '<button type="button" class="btn btn-success btn-sm" id="btn-sync-now-modal">Tarik 220 Unit Sekarang</button>' +
         '</div>';
+    } else if (ui.settingsTab === 'log') {
+      const logs = (state.recentLogs || []).slice().sort(function(a, b) {
+        return String(b.ts || '').localeCompare(String(a.ts || ''));
+      });
+      const acc = currentAccount();
+      const rows = logs.length
+        ? logs.map(function(l) {
+            const meta = [
+              esc(l.date || String(l.ts || '').slice(0, 10)),
+              (Number(l.minutes) || 0) + ' mnt',
+              esc(l.activity || ''),
+              (l.quizScore !== null && l.quizScore !== undefined && l.quizScore !== '') ? 'Kuis ' + esc(String(l.quizScore)) + '%' : ''
+            ].filter(Boolean).join(' · ');
+            return (
+              '<div class="log-row">' +
+                '<div class="log-row-main"><span class="log-code">' + esc(l.code || '') + '</span>' + esc(l.title || '') + '</div>' +
+                '<div class="log-row-meta">' + meta + '</div>' +
+              '</div>'
+            );
+          }).join('')
+        : '<p class="kpi-sub" style="margin:6px 0 0">Belum ada catatan. Log muncul otomatis setiap kali sebuah unit lulus Completion Gate.</p>';
+      body.innerHTML =
+        '<p class="sim-sub" style="margin-bottom:12px">Catatan setiap unit yang lulus: tanggal, durasi, jenis aktivitas, dan skor kuis. ' +
+          (acc ? 'Tersimpan di akun <strong>' + esc(acc.username) + '</strong> dan tersinkron antarperangkat.' : 'Kamu belum masuk — log ini hanya tersimpan di browser ini. <strong>Masuk</strong> lewat chip akun di kanan atas agar ikut tersimpan di akunmu.') +
+        '</p>' +
+        '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px">' +
+          '<span class="kpi-sub">' + logs.length + ' catatan tersimpan</span>' +
+          '<button type="button" class="btn btn-secondary btn-sm" id="btn-log-export-csv"' + (logs.length ? '' : ' disabled') + '>&#11015; Unduh CSV</button>' +
+        '</div>' +
+        '<div class="log-list">' + rows + '</div>';
     } else {
       body.innerHTML =
         '<p class="sim-sub" style="margin-bottom:14px">Ekspor seluruh progres lokal (jawaban kuis, analisis kasus, checklist, dan pengaturan) ke file JSON atau pulihkan cadangan di perangkat lain.</p>' +
@@ -1588,6 +1622,28 @@
         saveState();
         closeSettingsModal();
         await syncFromSheets(false);
+      });
+    }
+
+    const logCsvBtn = document.getElementById('btn-log-export-csv');
+    if (logCsvBtn) {
+      logCsvBtn.addEventListener('click', function() {
+        const logs = (state.recentLogs || []).slice().sort(function(a, b) {
+          return String(a.ts || '').localeCompare(String(b.ts || ''));
+        });
+        if (!logs.length) return;
+        const cell = function(v) { return '"' + String(v === null || v === undefined ? '' : v).replace(/"/g, '""') + '"'; };
+        const header = ['ts', 'date', 'code', 'title', 'activity', 'minutes', 'comprehension', 'quizScore'];
+        const lines = [header.join(',')].concat(logs.map(function(l) {
+          return header.map(function(k) { return cell(l[k]); }).join(',');
+        }));
+        const blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'log-harian-corplms-' + new Date().toISOString().slice(0, 10) + '.csv';
+        a.click();
+        URL.revokeObjectURL(a.href);
+        showToast('Log harian diunduh sebagai CSV.', 'success');
       });
     }
 
@@ -2017,7 +2073,20 @@
           state.streak.currentDays = (Number(state.streak.currentDays) || 0) + 1;
           state.streak.studiedToday = true;
         }
+        // Log harian: cermin lokal selalu; akun (Firestore subcollection users/{uid}/logs) lewat cloud.js
+        const logEntry = {
+          ts: us.completedAt,
+          date: us.completedAt.slice(0, 10),
+          code: unit.code,
+          title: unit.shortTitle || unit.title,
+          activity: us.activity || unit.defaultActivity || 'Bedah Kasus / Putusan',
+          minutes: dur,
+          comprehension: us.comprehension || '4 - Paham Baik',
+          quizScore: (us.quizScore === null || us.quizScore === undefined) ? null : us.quizScore
+        };
+        state.recentLogs = [logEntry].concat(state.recentLogs || []).slice(0, 300);
         saveState();
+        if (window.LMS_CLOUD && typeof window.LMS_CLOUD.addLog === 'function') window.LMS_CLOUD.addLog(logEntry);
 
         // Sync to Google Sheets via Apps Script POST
         if (isSheetsConfigured()) {
@@ -2150,9 +2219,30 @@
     render();
   }
 
+  // Gabungkan log harian dari akun (Firestore) dengan cermin lokal; kunci dedupe: ts|code.
+  function mergeLogs(list) {
+    if (!Array.isArray(list) || !list.length) return;
+    const byKey = {};
+    (state.recentLogs || []).forEach(function(l) {
+      if (l && l.code) byKey[String(l.ts || '') + '|' + String(l.code)] = l;
+    });
+    list.forEach(function(l) {
+      if (!l || !l.code) return;
+      const key = String(l.ts || '') + '|' + String(l.code);
+      byKey[key] = Object.assign({}, byKey[key] || {}, l);
+    });
+    state.recentLogs = Object.keys(byKey).map(function(k) { return byKey[k]; })
+      .sort(function(a, b) { return String(b.ts || '').localeCompare(String(a.ts || '')); })
+      .slice(0, 300);
+    saveState();
+    const backdrop = document.getElementById('settings-modal-backdrop');
+    if (ui.settingsTab === 'log' && backdrop && !backdrop.classList.contains('hidden')) renderSettingsBody();
+  }
+
   window.LMS_APP = {
     getState: function() { return state; },
     applyRemote: applyRemoteState,
+    mergeLogs: mergeLogs,
     resetProgress: resetLocalProgress,
     hasSheetsCreds: function() {
       return Boolean(state.settings.sheetsUrl && state.settings.sheetsUrl.trim() && state.settings.sheetsToken && state.settings.sheetsToken.trim());

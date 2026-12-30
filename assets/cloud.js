@@ -7,7 +7,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebas
 import {
   getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged, updateProfile
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
-import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+import { getFirestore, doc, getDoc, setDoc, addDoc, collection, getDocs, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyCokDihwCrn_61JzrNqAnwBBHmSUiAv2jc",
@@ -140,6 +140,7 @@ async function pullAndMerge(uid, username) {
     }
     if (!me.nickname) me.nickname = me.username;
     refreshChips();
+    await pullLogs();
     if (window.LMS_APP && window.LMS_APP.rerender) window.LMS_APP.rerender();
   } catch (e) {
     console.warn("[cloud] gagal tarik:", e && e.message || e);
@@ -158,6 +159,56 @@ function loginErrorMessage(code) {
     case "auth/too-many-requests": return "Terlalu banyak percobaan. Coba lagi beberapa saat.";
     case "auth/network-request-failed": return "Koneksi gagal. Periksa internet lalu coba lagi.";
     default: return "Gagal: " + (code || "kesalahan tidak dikenal");
+  }
+}
+
+async function addLog(entry) {
+  if (!me || !entry) return;
+  try {
+    const ts = entry.ts || new Date().toISOString();
+    await addDoc(collection(db, "users", me.uid, "logs"), {
+      ts: ts,
+      date: entry.date || ts.slice(0, 10),
+      code: String(entry.code || ""),
+      title: String(entry.title || ""),
+      activity: String(entry.activity || ""),
+      minutes: Number(entry.minutes) || 0,
+      comprehension: String(entry.comprehension || ""),
+      quizScore: (entry.quizScore === null || entry.quizScore === undefined) ? null : Number(entry.quizScore),
+      updatedAt: new Date().toISOString()
+    });
+  } catch (e) {
+    console.warn("[cloud] gagal simpan log harian:", e && e.message || e);
+  }
+}
+
+async function pullLogs() {
+  if (!me) return;
+  try {
+    const snap = await getDocs(query(collection(db, "users", me.uid, "logs"), orderBy("ts", "desc"), limit(200)));
+    const remoteKeys = {};
+    const list = [];
+    snap.forEach(function (d) {
+      const v = d.data() || {};
+      if (!v.code) return;
+      list.push({
+        ts: v.ts || "", date: v.date || "", code: v.code, title: v.title || "",
+        activity: v.activity || "", minutes: Number(v.minutes) || 0,
+        comprehension: v.comprehension || "",
+        quizScore: (v.quizScore === null || v.quizScore === undefined) ? null : v.quizScore
+      });
+      remoteKeys[(v.ts || "") + "|" + v.code] = true;
+    });
+    if (list.length && window.LMS_APP && window.LMS_APP.mergeLogs) window.LMS_APP.mergeLogs(list);
+    // Unggah log lokal yang belum ada di akun (mis. progres tamu sebelum masuk akun)
+    const st = appState();
+    const local = (st && Array.isArray(st.recentLogs)) ? st.recentLogs : [];
+    const missing = local.filter(function (l) {
+      return l && l.code && l.ts && !remoteKeys[String(l.ts) + "|" + String(l.code)];
+    }).slice(0, 50);
+    for (let i = 0; i < missing.length; i++) await addLog(missing[i]);
+  } catch (e) {
+    console.warn("[cloud] gagal tarik log harian:", e && e.message || e);
   }
 }
 
@@ -449,7 +500,8 @@ window.LMS_CLOUD = {
   onLocalSave: function () { scheduleSave(); },
   currentUser: function () { return me; },
   chipHtml: chipHtml,
-  refreshChips: refreshChips
+  refreshChips: refreshChips,
+  addLog: addLog
 };
 
 /* ------------------------------- boot ------------------------------------ */
