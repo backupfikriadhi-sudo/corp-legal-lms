@@ -27,8 +27,8 @@
       spreadsheetName: '',
       kpiOverride: null,
       streak: {
-        currentDays: (CATALOG.meta && CATALOG.meta.initialStreakDays) || 3,
-        longestDays: (CATALOG.meta && CATALOG.meta.initialStreakDays) || 3,
+        currentDays: 0,
+        longestDays: 0,
         studiedToday: false,
         lastStudyDate: ''
       },
@@ -38,7 +38,9 @@
         comprehensionScales: ['1 - Belum Paham', '2 - Paham Sebagian', '3 - Cukup Paham', '4 - Paham Baik', '5 - Sangat Paham / Siap Praktik']
       },
       syncedModules: null,
-      units: JSON.parse(JSON.stringify(CATALOG.units || [])),
+      units: (CATALOG.units || []).map(function(u) {
+        return Object.assign({}, u, { status: 'Backlog', sessions: 0, minutes: 0, lastStudied: '' });
+      }),
       recentLogs: [],
       unitProgress: {}
     };
@@ -69,6 +71,7 @@
   function saveState() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      if (window.LMS_CLOUD && window.LMS_CLOUD.onLocalSave) window.LMS_CLOUD.onLocalSave();
     } catch (e) {
       console.warn('Gagal menyimpan ke localStorage:', e);
     }
@@ -373,7 +376,13 @@
   // --------------------------------------------------------------------------
   // GOOGLE APPS SCRIPT TWO-WAY BRIDGE (MATCHING Code.gs CONTRACT)
   // --------------------------------------------------------------------------
+  function isSheetsOwnerMode() {
+    if (window.LMS_CLOUD && typeof window.LMS_CLOUD.isOwnerMode === 'function') return window.LMS_CLOUD.isOwnerMode();
+    return true;
+  }
+
   function isSheetsConfigured() {
+    if (!isSheetsOwnerMode()) return false;
     return Boolean(state.settings.sheetsUrl && state.settings.sheetsUrl.trim() && state.settings.sheetsToken && state.settings.sheetsToken.trim());
   }
 
@@ -574,7 +583,7 @@
             '<span class="nav-pill streak-pill" title="Study Streak (WIB)">&#128293; ' + streakVal + ' Hari</span>' +
             '<button type="button" class="nav-pill timer-pill ' + (ui.timer.running ? 'running' : '') + '" data-timer-pill id="btn-toggle-timer" title="Klik untuk Mulai/Jeda Focus Timer">&#9201; <span data-timer-display>' + formatTimer(ui.timer.secondsLeft) + '</span></button>' +
             '<button type="button" class="nav-pill" id="btn-toggle-theme" title="Ganti Obsidian Dark / Editorial Warm Light">' + themeIcon + '</button>' +
-            '<button type="button" class="nav-pill sync-pill ' + (isSheetsConfigured() ? 'connected' : '') + '" id="btn-sync-sheets"><span class="sync-dot ' + dotCls + '"></span> Sync Sheets</button>' +
+            (isSheetsOwnerMode() ? '<button type="button" class="nav-pill sync-pill ' + (isSheetsConfigured() ? 'connected' : '') + '" id="btn-sync-sheets"><span class="sync-dot ' + dotCls + '"></span> Sync Sheets</button>' : '') +
             '<button type="button" class="nav-pill" id="btn-open-settings" title="Pengaturan Focus Timer &amp; Google Sheets">&#9881; Settings</button>' +
           '</div>' +
         '</div>' +
@@ -2054,6 +2063,43 @@
   });
 
   window.addEventListener('hashchange', handleRouteChange);
+
+  // --- Cloud bridge (assets/cloud.js) -------------------------------------
+  function applyRemoteState(remote) {
+    if (!remote || typeof remote !== 'object') return;
+    if (remote.progress && typeof remote.progress === 'object') {
+      Object.keys(remote.progress).forEach(function(code) {
+        state.unitProgress[code] = Object.assign({}, state.unitProgress[code] || {}, remote.progress[code]);
+      });
+    }
+    if (remote.streak && typeof remote.streak === 'object') {
+      state.streak = Object.assign({}, state.streak, remote.streak);
+    }
+    if (remote.timer && typeof remote.timer === 'object') {
+      state.settings = Object.assign({}, state.settings, remote.timer);
+    }
+    saveState();
+    render();
+  }
+
+  function resetLocalProgress() {
+    state.unitProgress = {};
+    state.streak = { currentDays: 0, longestDays: 0, studiedToday: false, lastStudyDate: '' };
+    state.recentLogs = [];
+    state.kpiOverride = null;
+    saveState();
+    render();
+  }
+
+  window.LMS_APP = {
+    getState: function() { return state; },
+    applyRemote: applyRemoteState,
+    resetProgress: resetLocalProgress,
+    hasSheetsCreds: function() {
+      return Boolean(state.settings.sheetsUrl && state.settings.sheetsUrl.trim() && state.settings.sheetsToken && state.settings.sheetsToken.trim());
+    },
+    rerender: function() { render(); }
+  };
 
   // Boot
   applyTheme();
