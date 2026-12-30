@@ -20,7 +20,7 @@ const firebaseConfig = {
 
 /* Username yang dianggap pemilik (boleh melihat Settings → Google Sheets Sync).
    Tambahkan username Fikri di sini setelah ia mendaftar. */
-const OWNER_USERNAMES = ["fikri"];
+const OWNER_USERNAMES = ["fikri", "fikriadhi"];
 const EMAIL_DOMAIN = "clms.invalid";
 const LAST_UID_KEY = "clms_cloud_last_uid";
 const SAVE_DEBOUNCE_MS = 2200;
