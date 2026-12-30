@@ -1890,3 +1890,20 @@ a:hover {
   .ws-unit-title { font-size: 13.5px; }
   .timeline-body { padding-left: 18px; }
 }
+
+/* ============================================================================
+   TEXT JUSTIFICATION — prosa workspace rata kanan-kiri (30 Des 2026)
+   Hanya blok prosa panjang; label pendek, sel tabel, dan opsi kuis tetap left.
+   ============================================================================ */
+.pointer-body p,
+.dossier-box p,
+.timeline-body p,
+.blindspot-card p,
+.blindspot-solution,
+.case-law-card p,
+.quiz-rationale {
+  text-align: justify;
+  text-justify: inter-word;
+  hyphens: auto;
+  -webkit-hyphens: auto;
+}
