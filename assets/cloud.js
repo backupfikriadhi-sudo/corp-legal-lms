@@ -85,7 +85,7 @@ async function evaluateWithAI(promptText) {
   const cause = (lastErr && lastErr.message) || String(lastErr || "unknown");
   let friendly = "Gagal menghubungi AI: " + cause;
   if (/app-check|appcheck|attestation|recaptcha/i.test(cause)) friendly = "Gagal verifikasi App Check. Muat ulang halaman lalu coba lagi. (" + cause + ")";
-  else if (/quota|RESOURCE_EXHAUSTED|429|rate/i.test(cause)) friendly = "Kuota gratis Gemini habis atau terlalu cepat. Coba lagi beberapa saat, atau pakai tombol salin paket ke Gemini.";
+  else if (/RESOURCE_EXHAUSTED|429|quota|rate limit|too many requests/i.test(cause)) friendly = "Kuota gratis Gemini habis atau terlalu cepat. Coba lagi beberapa saat, atau pakai tombol salin paket ke Gemini.";
   else if (/permission|403|unauthorized|api key/i.test(cause)) friendly = "Permintaan AI ditolak server. (" + cause + ")";
   return { ok: false, error: friendly };
 }
