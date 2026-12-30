@@ -4,6 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Corporate Legal &amp; Compliance LMS</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <meta name="theme-color" content="#0e1015" />
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png" />
+  <link rel="apple-touch-icon" href="assets/icon-192.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="CorpLegal LMS" />
   <link rel="stylesheet" href="assets/styles.css" />
 </head>
 <body>
@@ -64,5 +71,15 @@
   <script src="assets/app.js"></script>
   <script src="assets/guide.js"></script>
   <script type="module" src="assets/cloud.js"></script>
+  <script>
+    // PWA: daftarkan service worker (butuh https atau localhost)
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('sw.js').catch(function (err) {
+          console.warn('[sw] gagal mendaftar:', err && err.message || err);
+        });
+      });
+    }
+  </script>
 </body>
 </html>

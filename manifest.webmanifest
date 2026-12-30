@@ -1,0 +1,18 @@
+{
+  "name": "Corporate Legal & Compliance LMS",
+  "short_name": "CorpLegal LMS",
+  "description": "LMS mandiri hukum korporasi dan kepatuhan: 8 modul, materi dialektis, kuis presisi, dan log harian belajar.",
+  "lang": "id",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0e1015",
+  "theme_color": "#0e1015",
+  "icons": [
+    { "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
