@@ -322,8 +322,8 @@
       const minutesFromUnits = unitsInMod.reduce(function(acc, u) { return acc + (Number(u.minutes) || 0); }, 0);
       const readyCount = unitsInMod.filter(function(u) { return isUnitReady(u.code); }).length;
 
-      const completedUnits = synced ? Math.max(synced.completedUnits, completedFromUnits) : Math.max(mod.initialCompleted || 0, completedFromUnits);
-      const totalMinutes = synced ? Math.max(synced.totalMinutes, minutesFromUnits) : Math.max(mod.initialMinutes || 0, minutesFromUnits);
+      const completedUnits = synced ? Math.max(synced.completedUnits, completedFromUnits) : completedFromUnits;
+      const totalMinutes = synced ? Math.max(synced.totalMinutes, minutesFromUnits) : minutesFromUnits;
       const totalHours = Number((totalMinutes / 60).toFixed(1));
       const pct = totalUnits > 0 ? Number(((completedUnits / totalUnits) * 100).toFixed(1)) : 0;
 
@@ -358,7 +358,7 @@
       totalUnits: totalPlanned,
       completedUnits: completed,
       totalHours: Number((totalMinutes / 60).toFixed(1)),
-      targetWeekCount: state.kpiOverride ? Math.max(state.kpiOverride.activeFocusUnits || 0, targetCount) : Math.max(6, targetCount),
+      targetWeekCount: state.kpiOverride ? Math.max(state.kpiOverride.activeFocusUnits || 0, targetCount) : targetCount,
       progressPct: pct
     };
   }
