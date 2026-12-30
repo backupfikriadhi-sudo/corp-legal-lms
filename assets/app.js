@@ -380,6 +380,7 @@
       const totalMinutes = synced ? Math.max(synced.totalMinutes, minutesFromUnits) : minutesFromUnits;
       const totalHours = Number((totalMinutes / 60).toFixed(1));
       const pct = totalUnits > 0 ? Number(((completedUnits / totalUnits) * 100).toFixed(1)) : 0;
+      const livePct = readyCount > 0 ? Number((Math.min(completedUnits, readyCount) / readyCount * 100).toFixed(1)) : 0;
 
       let status = 'Belum Mulai';
       if (completedUnits >= totalUnits && totalUnits > 0) status = 'Selesai';
@@ -394,6 +395,7 @@
         progressPct: pct,
         status: status,
         readyCount: readyCount,
+        livePct: livePct,
         loadedUnitsCount: unitsInMod.length
       };
     });
@@ -677,7 +679,7 @@
         '<div class="topbar-inner">' +
           '<div class="brand-group">' + backBtn + titleHtml + '</div>' +
           '<button type="button" class="topbar-search" id="btn-open-spotlight">' +
-            '<span>Cari modul, unit (M1-03), atau pasal...</span>' +
+            '<span>Cari modul, unit (M1-03), atau isi materi...</span>' +
             '<kbd class="kbd-chip">Ctrl K</kbd>' +
           '</button>' +
           '<div class="topbar-actions">' +
@@ -779,10 +781,13 @@
           '</div>' +
           '<div class="module-metrics">' +
             '<div class="module-metrics-row">' +
-              '<span class="module-metrics-left">' + m.completedUnits + '/' + m.totalUnits + ' Unit</span>' +
+              '<span class="module-metrics-left">' + (m.readyCount > 0
+                ? m.completedUnits + '/' + m.readyCount + ' Unit tersedia'
+                : 'Belum ada unit tersedia') + '</span>' +
               '<span class="module-metrics-right">' + m.totalHours.toFixed(1) + ' Jam</span>' +
             '</div>' +
-            '<div class="progress-track"><div class="progress-fill" style="width:' + m.progressPct + '%;background:' + esc(m.accent) + '"></div></div>' +
+            '<div class="progress-track"><div class="progress-fill" style="width:' + m.livePct + '%;background:' + esc(m.accent) + '"></div></div>' +
+            '<div class="kpi-sub" style="margin:4px 0 10px">Target modul ' + m.totalUnits + ' sub-materi</div>' +
             '<button type="button" class="module-card-btn" data-nav="#/module/' + m.id + '">Buka Modul &rarr;</button>' +
           '</div>' +
         '</article>'
@@ -914,16 +919,16 @@
       '<main class="page-container">' +
         '<section class="module-banner" style="--mod-accent:' + esc(mod.accent) + '">' +
           '<div>' +
-            '<span class="eyebrow">Modul 0' + mod.id + ' &middot; ' + mod.totalUnits + ' Sub-Materi</span>' +
+            '<span class="eyebrow">Modul 0' + mod.id + ' &middot; ' + (mod.readyCount > 0 ? mod.readyCount + ' unit tersedia dari target ' + mod.totalUnits : 'target ' + mod.totalUnits + ' sub-materi') + '</span>' +
             '<h1>' + esc(mod.shortTitle) + '</h1>' +
             '<p class="hero-desc">' + esc(mod.description) + '</p>' +
           '</div>' +
           '<div style="min-width:220px">' +
             '<div class="module-metrics-row" style="margin-bottom:6px">' +
-              '<span>' + mod.completedUnits + ' / ' + mod.totalUnits + ' Lulus (' + mod.progressPct + '%)</span>' +
+              '<span>' + (mod.readyCount > 0 ? mod.completedUnits + ' / ' + mod.readyCount + ' Lulus (' + mod.livePct + '%)' : 'Belum ada unit') + '</span>' +
               '<span>' + mod.totalHours.toFixed(1) + ' Jam</span>' +
             '</div>' +
-            '<div class="progress-track"><div class="progress-fill" style="width:' + mod.progressPct + '%;background:' + esc(mod.accent) + '"></div></div>' +
+            '<div class="progress-track"><div class="progress-fill" style="width:' + mod.livePct + '%;background:' + esc(mod.accent) + '"></div></div>' +
           '</div>' +
         '</section>' +
         '<div class="filter-bar">' +
