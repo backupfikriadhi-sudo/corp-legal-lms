@@ -244,6 +244,56 @@
   }
 
   // --------------------------------------------------------------------------
+  // STUDY DAY / STREAK (tumbuh dari kelulusan unit ATAU sesi fokus selesai)
+  // --------------------------------------------------------------------------
+  function isoLocalDate(d) {
+    const dt = d || new Date();
+    return dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0');
+  }
+
+  function touchStudyDay() {
+    if (!state.streak || typeof state.streak !== 'object') {
+      state.streak = { currentDays: 0, longestDays: 0, studiedToday: false, lastStudyDate: '' };
+    }
+    const today = isoLocalDate();
+    const yesterday = isoLocalDate(new Date(Date.now() - 86400000));
+    const last = String(state.streak.lastStudyDate || '');
+    if (last === today) {
+      state.streak.studiedToday = true;
+      return false;
+    }
+    // hari baru: lanjutkan rentetan hanya bila hari terakhir belajar adalah kemarin
+    // (data lama tanpa lastStudyDate tapi studiedToday=true dianggap masih bersambung)
+    const continues = last === yesterday || (!last && state.streak.studiedToday);
+    if (!continues) state.streak.currentDays = 0;
+    state.streak.currentDays = (Number(state.streak.currentDays) || 0) + 1;
+    state.streak.studiedToday = true;
+    state.streak.lastStudyDate = today;
+    if (state.streak.currentDays > (Number(state.streak.longestDays) || 0)) state.streak.longestDays = state.streak.currentDays;
+    saveState();
+    return true;
+  }
+
+  function logStudySession(minutes) {
+    const mins = Math.max(1, Math.round(Number(minutes) || 0));
+    const ts = new Date().toISOString();
+    const active = ui.activeUnitData;
+    const entry = {
+      ts: ts,
+      date: isoLocalDate(),
+      code: active ? active.code : 'SESI',
+      title: active ? 'Sesi fokus — ' + (active.shortTitle || active.title) : 'Sesi fokus mandiri',
+      activity: 'Focus Timer',
+      minutes: mins,
+      comprehension: '',
+      quizScore: null
+    };
+    state.recentLogs = [entry].concat(state.recentLogs || []).slice(0, 300);
+    saveState();
+    if (window.LMS_CLOUD && typeof window.LMS_CLOUD.addLog === 'function') window.LMS_CLOUD.addLog(entry);
+  }
+
+  // --------------------------------------------------------------------------
   // FOCUS TIMER ENGINE
   // --------------------------------------------------------------------------
   function updateTimerPills() {
@@ -280,6 +330,10 @@
         ui.timer.running = false;
         playChime();
         if (ui.timer.mode === 'focus') {
+          const sessionMinutes = Math.max(1, Math.round(ui.timer.elapsedSessionSeconds / 60) || state.settings.focusMinutes || 50);
+          ui.timer.elapsedSessionSeconds = 0;
+          touchStudyDay();
+          logStudySession(sessionMinutes);
           showToast('Sesi fokus selesai! Istirahat ' + state.settings.breakMinutes + ' menit.', 'success');
           ui.timer.mode = 'break';
           ui.timer.secondsLeft = (state.settings.breakMinutes || 10) * 60;
@@ -643,6 +697,7 @@
   function renderHome() {
     const modules = getModulesSummary();
     const kpi = getGlobalKpi(modules);
+    const liveCount = state.units.filter(function(u) { return isUnitReady(u.code); }).length;
     const heroUnit = pickHeroUnit();
     const heroUs = heroUnit ? getUnitState(heroUnit.code) : null;
     const heroTabPct = heroUs ? Math.round((heroUs.visitedTabs.length / 4) * 100) : 0;
@@ -659,7 +714,11 @@
               '<span class="eyebrow">Modul ' + heroUnit.moduleNum + ' &middot; ' + esc(heroUnit.target || 'Sesi Berjalan') + '</span>' +
             '</div>' +
             '<h1 class="hero-title">' + esc(heroUnit.title) + '</h1>' +
-            '<p class="hero-desc">Fokus sesi aktif Anda. Selesaikan seluruh tab belajar, lulus Kuis Presisi (&ge;80%), dan lengkapi Uji Kritis Sokratik untuk membuka Completion Gate &amp; sinkronisasi otomatis ke Google Sheets.</p>' +
+            '<p class="hero-desc">Fokus sesi aktif Anda. Selesaikan seluruh tab belajar, lulus Kuis Presisi (&ge;80%), dan lengkapi ' +
+              (isSheetsOwnerMode()
+                ? 'Uji Kritis Sokratik untuk membuka Completion Gate &amp; sinkronisasi otomatis ke Google Sheets.'
+                : 'rubrik analisis kasus pada Kunci 2 untuk membuka Completion Gate.') +
+            '</p>' +
           '</div>' +
           '<div class="hero-progress-wrap">' +
             '<div class="hero-progress-meta">' +
@@ -682,9 +741,9 @@
         '<div class="kpi-card">' +
           '<div class="kpi-icon-box green">&#10003;</div>' +
           '<div>' +
-            '<div class="kpi-val">' + kpi.completedUnits + ' / ' + kpi.totalUnits + '</div>' +
+            '<div class="kpi-val">' + kpi.completedUnits + ' / ' + liveCount + '</div>' +
             '<div class="kpi-label">Unit Lulus Completion Gate</div>' +
-            '<div class="kpi-sub">Progres total kurikulum: ' + kpi.progressPct + '%</div>' +
+            '<div class="kpi-sub">dari ' + liveCount + ' unit tersedia &middot; target kurikulum ' + kpi.totalUnits + ' (' + kpi.progressPct + '% dari target)</div>' +
           '</div>' +
         '</div>' +
         '<div class="kpi-card">' +
@@ -692,7 +751,9 @@
           '<div>' +
             '<div class="kpi-val">' + kpi.totalHours.toFixed(1) + ' Jam</div>' +
             '<div class="kpi-label">Total Durasi Belajar</div>' +
-            '<div class="kpi-sub">' + (state.syncedAt ? 'Tersinkron: ' + new Date(state.syncedAt).toLocaleString('id-ID') : 'Mode lokal (belum disinkron ke Sheets)') + '</div>' +
+            '<div class="kpi-sub">' + (state.syncedAt
+              ? 'Tersinkron: ' + new Date(state.syncedAt).toLocaleString('id-ID')
+              : (isSheetsOwnerMode() ? 'Mode lokal (belum disinkron ke Sheets)' : 'Tersimpan di perangkat ini')) + '</div>' +
           '</div>' +
         '</div>' +
         '<div class="kpi-card">' +
@@ -737,7 +798,7 @@
           '<div class="section-head">' +
             '<div>' +
               '<h2 class="section-title">Kurikulum 8 Modul Corporate Legal &amp; Compliance</h2>' +
-              '<span class="eyebrow">8 Modul Mandiri &middot; ' + kpi.totalUnits + ' Sub-Materi &middot; Incremental Authoring</span>' +
+              '<span class="eyebrow">8 Modul Mandiri &middot; ' + liveCount + ' dari target ' + kpi.totalUnits + ' sub-materi sudah tersedia &middot; Incremental Authoring</span>' +
             '</div>' +
           '</div>' +
           '<div class="modules-grid">' + moduleCards + '</div>' +
@@ -824,17 +885,28 @@
           '<div class="unit-list">' + rows + '</div>' +
         '</section>'
       );
-    }).join('') : '<div class="sync-notice-box"><div><strong>Tidak ada unit pada filter ini.</strong><div class="kpi-sub">Ubah filter di atas atau tekan Sync Sheets untuk menarik seluruh 220 baris silabus dari Google Sheets Anda.</div></div></div>';
+    }).join('') : '<div class="sync-notice-box"><div><strong>Tidak ada unit pada filter ini.</strong><div class="kpi-sub">' +
+      (isSheetsOwnerMode()
+        ? 'Ubah filter di atas atau tekan Sync Sheets untuk menarik seluruh 220 baris silabus dari Google Sheets Anda.'
+        : 'Ubah filter di atas untuk melihat unit lain pada modul ini.') +
+      '</div></div></div>';
 
     const missingCount = Math.max(0, mod.totalUnits - allInMod.length);
     const missingBanner = missingCount > 0
-      ? '<div class="sync-notice-box">' +
-          '<div>' +
-            '<strong>' + missingCount + ' judul sub-materi lainnya pada Modul ' + mod.id + ' siap ditarik live dari Google Sheets.</strong>' +
-            '<div class="kpi-sub">Hubungkan URL Apps Script &amp; Secret Token di menu Settings, lalu klik Sync Sheets agar seluruh 220 judul Master_Silabus tampil otomatis.</div>' +
-          '</div>' +
-          '<button type="button" class="btn btn-primary btn-sm" id="btn-sync-from-module">Sync Sheets Sekarang</button>' +
-        '</div>'
+      ? (isSheetsOwnerMode()
+          ? '<div class="sync-notice-box">' +
+              '<div>' +
+                '<strong>' + missingCount + ' judul sub-materi lainnya pada Modul ' + mod.id + ' siap ditarik live dari Google Sheets.</strong>' +
+                '<div class="kpi-sub">Hubungkan URL Apps Script &amp; Secret Token di menu Settings, lalu klik Sync Sheets agar seluruh 220 judul Master_Silabus tampil otomatis.</div>' +
+              '</div>' +
+              '<button type="button" class="btn btn-primary btn-sm" id="btn-sync-from-module">Sync Sheets Sekarang</button>' +
+            '</div>'
+          : '<div class="sync-notice-box">' +
+              '<div>' +
+                '<strong>' + missingCount + ' sub-materi lain pada Modul ' + mod.id + ' belum tersedia.</strong>' +
+                '<div class="kpi-sub">Materi disusun bertahap per unit; unit yang sudah siap selalu muncul di daftar ini dengan tombol Buka Workspace.</div>' +
+              '</div>' +
+            '</div>')
       : '';
 
     return (
@@ -1268,16 +1340,44 @@
   }
 
   // --- TAB 4: COMPLETION GATE 2 KUNCI (OPSI B) ---
+  // Rubrik Kunci 2: 4 kolom wajib per pertanyaan kasus (pengganti kotak 30 karakter yang mudah diisi asal-asalan)
+  const RUBRIC_FIELDS = [
+    { key: 'dasar', label: 'Dasar hukum & pasal', hint: 'Pasal/ayat dan peraturan yang menjadi sandaran, lengkap dengan rezimnya.' },
+    { key: 'fakta', label: 'Fakta kunci & pihak', hint: 'Pilah fakta material dari yang tidak relevan; sebut pihak dan perbuatannya.' },
+    { key: 'benturan', label: 'Benturan norma / risiko', hint: 'Titik konflik antar aturan, cela kepatuhan, atau konsekuensi hukumnya.' },
+    { key: 'mitigasi', label: 'Langkah mitigasi', hint: 'Tindakan konkret, urutan, dan siapa yang harus mengeksekusi.' }
+  ];
+  const RUBRIC_MIN_CHARS = 12;
+
+  function getRubricEntry(us, qid) {
+    if (!us.caseRubric || typeof us.caseRubric !== 'object') us.caseRubric = {};
+    let r = us.caseRubric[qid];
+    if (!r || typeof r !== 'object') {
+      r = {};
+      const legacy = String((us.caseAnswers || {})[qid] || '').trim();
+      if (legacy) r.dasar = legacy; // migrasi jawaban lama ke kolom pertama
+      us.caseRubric[qid] = r;
+    }
+    RUBRIC_FIELDS.forEach(function(f) {
+      if (typeof r[f.key] !== 'string') r[f.key] = r[f.key] ? String(r[f.key]) : '';
+    });
+    return r;
+  }
+
+  function rubricAnswered(us, qid) {
+    const r = getRubricEntry(us, qid);
+    return RUBRIC_FIELDS.every(function(f) { return r[f.key].trim().length >= RUBRIC_MIN_CHARS; });
+  }
+
   function evaluateGateStatus(unit, us) {
     const key1Passed = Boolean(us.quizSubmitted && us.quizScore !== null && us.quizScore >= 80);
     const qs = (unit.caseStudy && unit.caseStudy.questions) || [];
-    const allCaseAnswered = qs.every(function(q) {
-      return String(us.caseAnswers[q.id] || '').trim().length >= 30;
-    });
+    const answeredCases = qs.filter(function(q) { return rubricAnswered(us, q.id); }).length;
+    const allCaseAnswered = qs.every(function(q) { return rubricAnswered(us, q.id); });
     const linkStr = String(us.evalLink || '').trim();
     const validLink = /^https?:\/\/.+/i.test(linkStr);
     const key2Passed = allCaseAnswered && validLink;
-    return { key1Passed: key1Passed, key2Passed: key2Passed, allCaseAnswered: allCaseAnswered, validLink: validLink };
+    return { key1Passed: key1Passed, key2Passed: key2Passed, allCaseAnswered: allCaseAnswered, validLink: validLink, answeredCases: answeredCases, totalCases: qs.length };
   }
 
   function renderTabGate(unit, us) {
@@ -1316,14 +1416,31 @@
       );
     }).join('');
 
-    const caseQuestionsHtml = (cs.questions || []).map(function(q) {
-      const val = us.caseAnswers[q.id] || '';
-      const len = val.trim().length;
+    const caseQuestionsHtml = (cs.questions || []).map(function(q, qIdx) {
+      const r = getRubricEntry(us, q.id);
+      const done = rubricAnswered(us, q.id);
+      const fieldsHtml = RUBRIC_FIELDS.map(function(f) {
+        const val = r[f.key] || '';
+        const len = val.trim().length;
+        const ok = len >= RUBRIC_MIN_CHARS;
+        const fid = 'rubric-' + q.id + '-' + f.key;
+        return (
+          '<div class="rubric-field">' +
+            '<label for="' + esc(fid) + '">' + esc(f.label) +
+              ' <span class="rubric-count' + (ok ? ' ok' : '') + '" data-rubric-count="' + esc(q.id + '-' + f.key) + '">(' + len + ' kar., min. ' + RUBRIC_MIN_CHARS + ')</span></label>' +
+            '<div class="kpi-sub" style="margin-bottom:4px">' + esc(f.hint) + '</div>' +
+            '<textarea id="' + esc(fid) + '" rows="3" data-rubric-q="' + esc(q.id) + '" data-rubric-k="' + esc(f.key) + '" placeholder="' + esc(f.hint) + '">' + esc(val) + '</textarea>' +
+          '</div>'
+        );
+      }).join('');
       return (
-        '<div class="field" style="margin-bottom:14px">' +
-          '<label>' + esc(q.label) + ' <span style="font-weight:400;color:var(--text-muted)">(' + len + ' karakter; min. 30)</span></label>' +
-          '<div class="kpi-sub" style="margin-bottom:4px">' + esc(q.prompt) + '</div>' +
-          '<textarea data-case-q="' + esc(q.id) + '" placeholder="Tuliskan analisis hukum terstruktur beserta dasar pasalnya...">' + esc(val) + '</textarea>' +
+        '<div class="rubric-card' + (done ? ' done' : '') + '">' +
+          '<div class="rubric-head">' +
+            '<strong>' + (qIdx + 1) + '. ' + esc(q.label) + '</strong>' +
+            '<span class="status-pill ' + (done ? 'selesai' : 'target') + '">' + (done ? 'RUBRIK LENGKAP' : 'BELUM LENGKAP') + '</span>' +
+          '</div>' +
+          '<div class="kpi-sub" style="margin-bottom:10px">' + esc(q.prompt) + '</div>' +
+          '<div class="rubric-grid">' + fieldsHtml + '</div>' +
         '</div>'
       );
     }).join('');
@@ -1357,9 +1474,9 @@
         '</div>' +
         '<div class="gate-key-card ' + (gate.key2Passed ? 'unlocked' : '') + '">' +
           '<div>' +
-            '<span class="eyebrow">Kunci 2 &middot; Opsi B (Bridge Gemini Pro)</span>' +
-            '<div style="font-weight:700">Uji Kritis Sokratik + Tautan Evaluasi</div>' +
-            '<div class="kpi-sub">' + (gate.allCaseAnswered ? 'Analisis terisi' : 'Lengkapi 3 jawaban kasus') + ' &middot; ' + (gate.validLink ? 'URL Evaluasi terverifikasi' : 'Tempel URL Share Chat/Docs') + '</div>' +
+            '<span class="eyebrow">Kunci 2 &middot; Rubrik Analisis Kasus</span>' +
+            '<div style="font-weight:700">Rubrik 4 Kolom per Soal + Tautan Evaluasi</div>' +
+            '<div class="kpi-sub">' + (gate.allCaseAnswered ? 'Rubrik kasus lengkap (' + gate.answeredCases + '/' + gate.totalCases + ')' : 'Rubrik kasus ' + gate.answeredCases + '/' + gate.totalCases + ' soal lengkap') + ' &middot; ' + (gate.validLink ? 'URL Evaluasi terverifikasi' : 'Tempel URL Share Chat/Docs') + '</div>' +
           '</div>' +
           '<span class="status-pill ' + (gate.key2Passed ? 'selesai' : 'target') + '">' + (gate.key2Passed ? 'TERBUKA' : 'TERKUNCI') + '</span>' +
         '</div>' +
@@ -1388,6 +1505,7 @@
           '<p style="margin:0 0 10px">' + esc(cs.intro) + '</p>' +
           (cs.plans || []).map(function(pl) { return '<p style="margin:0 0 8px">' + esc(pl) + '</p>'; }).join('') +
         '</div>' +
+        '<p class="kpi-sub" style="margin:0 0 12px">Isi keempat kolom untuk setiap pertanyaan (min. ' + RUBRIC_MIN_CHARS + ' karakter per kolom): dasar hukum, fakta kunci, benturan norma/risiko, dan langkah mitigasi. Kunci 2 terbuka bila seluruh kolom terisi dan tautan evaluasi valid.</p>' +
         caseQuestionsHtml +
         '<div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:18px">' +
           '<button type="button" class="btn btn-primary" id="btn-copy-gemini-bridge">&#128203; Salin Paket Evaluasi Red-Team &amp; Buka Gemini</button>' +
@@ -1414,11 +1532,15 @@
         '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-top:18px;padding-top:16px;border-top:1px solid var(--border-subtle)">' +
           '<div class="kpi-sub">' +
             (gate.key1Passed && gate.key2Passed
-              ? 'Kedua kunci terbuka! Klik tombol di kanan untuk menandai unit Selesai &amp; otomatis mengirim baris baru ke Google Sheets.'
-              : 'Lengkapi Kunci 1 (Kuis &ge;80%) dan Kunci 2 (3 Jawaban Kasus + Tautan Evaluasi https://...) untuk membuka tombol kelulusan.') +
+              ? (isSheetsOwnerMode()
+                  ? 'Kedua kunci terbuka! Klik tombol di kanan untuk menandai unit Selesai &amp; otomatis mengirim baris baru ke Google Sheets.'
+                  : 'Kedua kunci terbuka! Klik tombol di kanan untuk menandai unit Selesai &amp; mencatatnya di Log Harian.')
+              : 'Lengkapi Kunci 1 (Kuis &ge;80%) dan Kunci 2 (Rubrik 4 kolom tiap kasus + tautan evaluasi https://...) untuk membuka tombol kelulusan.') +
           '</div>' +
           '<button type="button" class="btn btn-success" id="btn-complete-unit" ' + (gate.key1Passed && gate.key2Passed ? '' : 'disabled') + '>' +
-            (us.completedGate ? '&#10003; Unit Lulus — Kirim Ulang Sync ke Sheets' : '&#10003; Tandai Unit Selesai &amp; Sync ke Sheets') +
+            (isSheetsOwnerMode()
+              ? (us.completedGate ? '&#10003; Unit Lulus — Kirim Ulang Sync ke Sheets' : '&#10003; Tandai Unit Selesai &amp; Sync ke Sheets')
+              : (us.completedGate ? '&#10003; Unit Sudah Lulus' : '&#10003; Tandai Unit Selesai &amp; Catat di Log Harian')) +
           '</button>' +
         '</div>' +
       '</section>'
@@ -1710,20 +1832,87 @@
     document.getElementById('search-modal-backdrop').classList.add('hidden');
   }
 
+  function snippetAround(text, q, radius) {
+    const t = String(text || '').replace(/\s+/g, ' ').trim();
+    const i = t.toLowerCase().indexOf(q);
+    if (i === -1) return t.slice(0, 150) + (t.length > 150 ? '…' : '');
+    const r = radius || 70;
+    const start = Math.max(0, i - r);
+    const end = Math.min(t.length, i + q.length + r + 10);
+    return (start > 0 ? '…' : '') + t.slice(start, end).trim() + (end < t.length ? '…' : '');
+  }
+
+  // Cari isi materi pada unit yang sudah termuat (window.LMS_UNITS): prosa dialektis, poin kunci,
+  // alur, matriks audit, blind spot, yurisprudensi, glosarium, referensi.
+  function collectContentMatches(q, excludeCodes) {
+    const out = [];
+    const loaded = window.LMS_UNITS || {};
+    if (!q || q.length < 3) return out;
+    Object.keys(loaded).forEach(function(code) {
+      if (excludeCodes[code]) return;
+      const u = loaded[code];
+      if (!u) return;
+      const hits = [];
+      const push = function(where, text) { if (text) hits.push({ where: where, text: String(text) }); };
+      (u.pillars || []).forEach(function(p) {
+        (p.pointers || []).forEach(function(ptr) {
+          (ptr.paragraphs || []).forEach(function(par) {
+            if (String(par).toLowerCase().indexOf(q) !== -1) push('Dialektis — ' + (p.title || ''), par);
+          });
+          (ptr.highlights || []).forEach(function(h) {
+            if (String(h).toLowerCase().indexOf(q) !== -1) push('Poin kunci', h);
+          });
+        });
+      });
+      (u.timelineSteps || []).forEach(function(st) {
+        const blob = [st.title, st.actor, st.statute, st.desc, st.deliverable, st.risk].join(' · ');
+        if (blob.toLowerCase().indexOf(q) !== -1) push('Alur & tenggat', blob);
+      });
+      (u.auditMatrix || []).forEach(function(r) {
+        const blob = [r.area, r.statute, r.gap, r.exposure, r.mitigation].join(' · ');
+        if (blob.toLowerCase().indexOf(q) !== -1) push('Matriks audit', blob);
+      });
+      (u.blindSpots || []).forEach(function(b) {
+        const blob = [b.title, b.trap, b.solution].join(' · ');
+        if (blob.toLowerCase().indexOf(q) !== -1) push('Blind spot', blob);
+      });
+      (u.caseLaw || []).forEach(function(c) {
+        const blob = [c.number, c.tag, c.summary].join(' · ');
+        if (blob.toLowerCase().indexOf(q) !== -1) push('Yurisprudensi', blob);
+      });
+      (u.flashcards || []).forEach(function(fc) {
+        const blob = [fc.term, fc.indonesian, fc.definition].join(' · ');
+        if (blob.toLowerCase().indexOf(q) !== -1) push('Glosarium', blob);
+      });
+      (u.references || []).forEach(function(grp) {
+        (grp.items || []).forEach(function(it) {
+          const blob = [it.title, it.detail].join(' — ');
+          if (blob.toLowerCase().indexOf(q) !== -1) push('Referensi', blob);
+        });
+      });
+      if (hits.length) out.push({ code: code, unit: u, hits: hits.slice(0, 3), total: hits.length });
+    });
+    return out;
+  }
+
   function renderSpotlightResults(query) {
     const container = document.getElementById('spotlight-results');
     const q = String(query || '').trim().toLowerCase();
     const matches = state.units.filter(function(u) {
       if (!q) return isUnitReady(u.code) || u.status === 'Sedang Dipelajari' || u.status === 'Target Minggu Ini';
       return (u.code + ' ' + u.title + ' ' + u.module + ' ' + u.target).toLowerCase().indexOf(q) !== -1;
-    }).slice(0, 14);
+    }).slice(0, q ? 8 : 14);
 
-    if (!matches.length) {
-      container.innerHTML = '<div style="padding:18px;text-align:center;color:var(--text-muted)">Tidak ditemukan unit untuk "' + esc(q) + '".</div>';
+    const exclude = {};
+    matches.forEach(function(u) { exclude[String(u.code).toUpperCase()] = true; });
+    const contentMatches = q ? collectContentMatches(q, exclude).slice(0, 8) : [];
+
+    if (!matches.length && !contentMatches.length) {
+      container.innerHTML = '<div style="padding:18px;text-align:center;color:var(--text-muted)">Tidak ditemukan unit atau isi materi untuk "' + esc(q) + '".</div>';
       return;
     }
 
-    container.innerHTML = matches.map(function(u) {
+    let html = matches.map(function(u) {
       const ready = isUnitReady(u.code);
       const targetHash = ready ? ('#/unit/' + u.code) : ('#/module/' + u.moduleNum);
       return (
@@ -1740,6 +1929,30 @@
         '</button>'
       );
     }).join('');
+
+    if (contentMatches.length) {
+      html += '<div class="spotlight-section-label">Isi materi (unit yang sudah dimuat)</div>' + contentMatches.map(function(cm) {
+        const u = cm.unit;
+        const ready = isUnitReady(cm.code);
+        const hash = ready ? ('#/unit/' + cm.code) : ('#/module/' + u.moduleNum);
+        return (
+          '<button type="button" class="spotlight-item spotlight-content" data-spot-nav="' + esc(hash) + '">' +
+            '<div style="min-width:0">' +
+              '<div style="display:flex;align-items:center;gap:8px;margin-bottom:3px;flex-wrap:wrap">' +
+                '<span class="unit-code-tag">' + esc(cm.code) + '</span>' +
+                '<span class="spotlight-where">' + esc(cm.hits[0].where) + '</span>' +
+                (cm.total > 1 ? '<span class="spotlight-more">+' + (cm.total - 1) + ' temuan lain</span>' : '') +
+              '</div>' +
+              '<div class="spotlight-snippet">' + esc(snippetAround(cm.hits[0].text, q, 70)) + '</div>' +
+              '<div class="spotlight-unit-title">' + esc(u.shortTitle || u.title) + '</div>' +
+            '</div>' +
+            '<span style="color:var(--text-muted)">&rarr;</span>' +
+          '</button>'
+        );
+      }).join('');
+    }
+
+    container.innerHTML = html;
 
     container.querySelectorAll('[data-spot-nav]').forEach(function(btn) {
       btn.addEventListener('click', function() {
@@ -1987,11 +2200,32 @@
       });
     }
 
-    document.querySelectorAll('[data-case-q]').forEach(function(ta) {
+    document.querySelectorAll('[data-rubric-q]').forEach(function(ta) {
       ta.addEventListener('input', function() {
-        us.caseAnswers[ta.dataset.caseQ] = ta.value;
+        const qid = ta.dataset.rubricQ;
+        const key = ta.dataset.rubricK;
+        const r = getRubricEntry(us, qid);
+        r[key] = ta.value;
+        // cermin ke caseAnswers lama agar prompt red-team & data lama tetap sinkron
+        us.caseAnswers[qid] = RUBRIC_FIELDS.map(function(f) { return (getRubricEntry(us, qid)[f.key] || '').trim(); }).filter(Boolean).join('\n\n');
         saveState();
         refreshGateUnlockButton(unit, us);
+        const len = ta.value.trim().length;
+        const count = ta.parentElement ? ta.parentElement.querySelector('.rubric-count') : null;
+        if (count) {
+          count.textContent = '(' + len + ' kar., min. ' + RUBRIC_MIN_CHARS + ')';
+          count.classList.toggle('ok', len >= RUBRIC_MIN_CHARS);
+        }
+        const card = ta.closest ? ta.closest('.rubric-card') : null;
+        if (card) {
+          const done = rubricAnswered(us, qid);
+          card.classList.toggle('done', done);
+          const badge = card.querySelector('.status-pill');
+          if (badge) {
+            badge.className = 'status-pill ' + (done ? 'selesai' : 'target');
+            badge.textContent = done ? 'RUBRIK LENGKAP' : 'BELUM LENGKAP';
+          }
+        }
       });
     });
 
@@ -2069,10 +2303,7 @@
           unitRow.minutes = (Number(unitRow.minutes) || 0) + dur;
           unitRow.lastStudied = new Date().toISOString().slice(0, 10);
         }
-        if (!state.streak.studiedToday) {
-          state.streak.currentDays = (Number(state.streak.currentDays) || 0) + 1;
-          state.streak.studiedToday = true;
-        }
+        touchStudyDay();
         // Log harian: cermin lokal selalu; akun (Firestore subcollection users/{uid}/logs) lewat cloud.js
         const logEntry = {
           ts: us.completedAt,
@@ -2108,6 +2339,10 @@
           } catch (err) {
             showToast('Unit lulus tersimpan lokal, tetapi gagal sync ke Sheets: ' + err.message, 'warn');
           }
+        } else if (!isSheetsOwnerMode()) {
+          playChime();
+          const acc = currentAccount();
+          showToast('Unit ' + unit.code + ' LULUS. ' + (acc ? 'Tercatat di Log Harian akunmu.' : 'Tersimpan di browser ini — masuk agar log ikut tersimpan di akunmu.'), 'success');
         } else {
           playChime();
           showToast('Unit ' + unit.code + ' LULUS (tersimpan lokal). Pasang Apps Script di Settings untuk auto-sync ke Sheets.', 'success');
@@ -2126,11 +2361,15 @@
   function buildGeminiRedTeamPrompt(unit, us) {
     const cs = unit.caseStudy || { title: '', questions: [] };
     const answersBlock = (cs.questions || []).map(function(q, idx) {
-      return '### ' + (idx + 1) + '. ' + q.label + '\n' + (us.caseAnswers[q.id] || '(Belum diisi)');
+      const r = getRubricEntry(us, q.id);
+      const blocks = RUBRIC_FIELDS.map(function(f) {
+        return '- ' + f.label + ': ' + ((r[f.key] || '').trim() || '(Belum diisi)');
+      }).join('\n');
+      return '### ' + (idx + 1) + '. ' + q.label + '\n' + blocks;
     }).join('\n\n');
 
     return [
-      'Rene, tolong jalankan **Mode Red-Team (Evaluasi Kritis Tanpa Ampun)** atas jawaban Uji Kritis Sokratik saya untuk modul **' + unit.code + ' (' + unit.shortTitle + ')**.',
+      'Rene, tolong jalankan **Mode Red-Team (Evaluasi Kritis Tanpa Ampun)** atas jawaban rubrik analisis kasus saya untuk modul **' + unit.code + ' (' + unit.shortTitle + ')**.',
       'Koreksi setiap lompatan logika, pasal yang terlewat, benturan lintas-rezim yang kurang tajam, atau celah prosedural dari rekomendasi saya. Jangan beri validasi dangkal; berikan skor kesiapan praktik (1-5) serta revisi kritis jika masih ada cacat.',
       '',
       '**Kasus:** ' + cs.title,
@@ -2244,16 +2483,37 @@
     applyRemote: applyRemoteState,
     mergeLogs: mergeLogs,
     resetProgress: resetLocalProgress,
+    touchStudyDay: touchStudyDay,
+    isUnitReady: isUnitReady,
     hasSheetsCreds: function() {
       return Boolean(state.settings.sheetsUrl && state.settings.sheetsUrl.trim() && state.settings.sheetsToken && state.settings.sheetsToken.trim());
     },
     rerender: function() { render(); }
   };
 
+  // Prefetch unit yang tersedia di latar (idle): melengkapi indeks pencarian isi materi,
+  // membuat perpindahan unit instan, dan mengisi cache offline service worker.
+  function prefetchReadyUnits() {
+    const loaded = window.LMS_UNITS || {};
+    const list = (window.LMS_READY_UNITS || []).filter(function(code) { return !loaded[code]; });
+    if (!list.length || typeof window.loadUnitModule !== 'function') return;
+    let i = 0;
+    const next = function() {
+      if (i >= list.length) return;
+      window.loadUnitModule(list[i++]).catch(function() {}).then(function() { setTimeout(next, 350); });
+    };
+    next();
+  }
+
   // Boot
   applyTheme();
   handleRouteChange();
   if (isSheetsConfigured()) {
     syncFromSheets(true);
+  }
+  if (navigator.onLine !== false) {
+    const startPrefetch = function() { setTimeout(prefetchReadyUnits, 2500); };
+    if (window.requestIdleCallback) window.requestIdleCallback(startPrefetch, { timeout: 6000 });
+    else startPrefetch();
   }
 })();
