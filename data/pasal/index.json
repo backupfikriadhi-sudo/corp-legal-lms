@@ -512,5 +512,22 @@
    "PP Nomor 24 Tahun 1997",
    "Peraturan Pemerintah Nomor 24 Tahun 1997"
   ]
+ },
+ {
+  "id": "kuhp-1-2023",
+  "short": "UU 1/2023 (KUHP)",
+  "title": "Undang-Undang Nomor 1 Tahun 2023 tentang Kitab Undang-Undang Hukum Pidana",
+  "file": "data/pasal/kuhp-1-2023.json",
+  "maxPasal": 0,
+  "letterPasal": false,
+  "aliases": [
+   "UU 1/2023",
+   "UU KUHP",
+   "UU No. 1 Tahun 2023",
+   "UU Nomor 1 Tahun 2023",
+   "KUHP Nasional",
+   "Kitab Undang-Undang Hukum Pidana",
+   "Undang-Undang Nomor 1 Tahun 2023"
+  ]
  }
 ]
