@@ -1,0 +1,73 @@
+[
+ {
+  "id": "uu-40-2007",
+  "short": "UU 40/2007",
+  "title": "Undang-Undang Nomor 40 Tahun 2007 tentang Perseroan Terbatas",
+  "file": "data/pasal/uu-40-2007.json",
+  "maxPasal": 161,
+  "letterPasal": false,
+  "aliases": [
+   "UU PT",
+   "UU Perseroan Terbatas",
+   "UU 40/2007",
+   "UU No. 40 Tahun 2007",
+   "UU No 40 Tahun 2007",
+   "UU Nomor 40 Tahun 2007",
+   "UUPT",
+   "Undang-Undang Nomor 40 Tahun 2007",
+   "Undang-Undang tentang Perseroan Terbatas"
+  ]
+ },
+ {
+  "id": "uu-1-2022",
+  "short": "UU 1/2022 (UU HKPD)",
+  "title": "Undang-Undang Nomor 1 Tahun 2022 tentang Hubungan Keuangan antara Pemerintah Pusat dan Pemerintahan Daerah",
+  "file": "data/pasal/uu-1-2022.json",
+  "maxPasal": 193,
+  "letterPasal": false,
+  "aliases": [
+   "UU HKPD",
+   "UU 1/2022",
+   "UU No. 1 Tahun 2022",
+   "UU No 1 Tahun 2022",
+   "UU Nomor 1 Tahun 2022",
+   "Undang-Undang Nomor 1 Tahun 2022",
+   "UU tentang Hubungan Keuangan antara Pemerintah Pusat dan Pemerintahan Daerah"
+  ]
+ },
+ {
+  "id": "uu-5-1960",
+  "short": "UU 5/1960 (UUPA)",
+  "title": "Undang-Undang Nomor 5 Tahun 1960 tentang Peraturan Dasar Pokok-Pokok Agraria",
+  "file": "data/pasal/uu-5-1960.json",
+  "maxPasal": 58,
+  "letterPasal": false,
+  "aliases": [
+   "UUPA",
+   "UU 5/1960",
+   "UU No. 5 Tahun 1960",
+   "UU No 5 Tahun 1960",
+   "UU Nomor 5 Tahun 1960",
+   "UU Pokok Agraria",
+   "Undang-Undang Pokok Agraria",
+   "Undang-Undang tentang Pokok-Pokok Agraria"
+  ]
+ },
+ {
+  "id": "pp-8-2021",
+  "short": "PP 8/2021",
+  "title": "Peraturan Pemerintah Nomor 8 Tahun 2021 tentang Modal Dasar Perseroan serta Pendaftaran Pendirian, Perubahan, dan Pembubaran Perseroan yang Memenuhi Kriteria untuk Usaha Mikro dan Kecil",
+  "file": "data/pasal/pp-8-2021.json",
+  "maxPasal": 16,
+  "letterPasal": false,
+  "aliases": [
+   "PP 8/2021",
+   "PP No. 8 Tahun 2021",
+   "PP No 8 Tahun 2021",
+   "PP Nomor 8 Tahun 2021",
+   "Peraturan Pemerintah Nomor 8 Tahun 2021",
+   "Peraturan Pemerintah No. 8 Tahun 2021",
+   "Peraturan Pemerintah tentang Modal Dasar Perseroan"
+  ]
+ }
+]

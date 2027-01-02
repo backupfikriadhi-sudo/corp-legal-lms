@@ -2667,7 +2667,8 @@
     hasSheetsCreds: function() {
       return Boolean(state.settings.sheetsUrl && state.settings.sheetsUrl.trim() && state.settings.sheetsToken && state.settings.sheetsToken.trim());
     },
-    rerender: function() { render(); }
+    rerender: function() { render(); },
+    linkifyStatutes: linkifyStatutes
   };
 
   // Prefetch unit yang tersedia di latar (idle): melengkapi indeks pencarian isi materi,
@@ -2687,19 +2688,47 @@
   // ------------------------- BANK PASAL (lihat bunyi pasal) -------------------------
   // Teks pasal disimpan terpisah di data/pasal/<id>.json (diparse dari PDF resmi peraturan.go.id)
   // dan baru dimuat saat sebuah rujukan pasal diklik.
-  const STATUTE_LAWS = [
-    {
-      id: 'uu-40-2007',
-      file: 'data/pasal/uu-40-2007.json',
-      maxPasal: 161,
-      letterPasal: false,
-      re: /(?:UU\s*PT\b|UU\s+Perseroan\s+Terbatas|UU\s*(?:No\.?\s*)?40\s*\/\s*2007|UUPT\b|Undang[- ]Undang\s+(?:No\.?\s*40\s+Tahun\s+2007|tentang\s+Perseroan\s+Terbatas))/i
-    }
+  // Daftar bank pasal (UU/PP/Perpres/Permen/POJK): sumber utama data/pasal/index.json.
+  // Fallback dipakai bila index belum/tidak bisa dimuat (mis. offline pada kunjungan pertama).
+  const STATUTE_INDEX_FILE = 'data/pasal/index.json';
+  const STATUTE_FALLBACK = [
+    { id: 'uu-40-2007', file: 'data/pasal/uu-40-2007.json', maxPasal: 161, letterPasal: false,
+      aliases: ['UU PT', 'UU Perseroan Terbatas', 'UU 40/2007', 'UU No. 40 Tahun 2007', 'UU Nomor 40 Tahun 2007', 'UUPT'] }
   ];
-  const OTHER_LAW_RE = /(?:POJK\b|Peraturan\s+OJK|KUH\s*Perdata|Permenkum\w*|Perpres\b|Peraturan\s+Pemerintah|PP\s*No\.?\s*\d|UU\s*(?:No\.?\s*)?\d{1,3}\s*(?:\/\s*\d{4}|Tahun\s*\d{4}))/i;
-  const PASAL_REF_RE = /\bPasal\s+(\d+[A-Z]?)(?:\s+ayat\s*\((\d+[a-zA-Z]?)\))?/g;
+  let STATUTE_LAWS = [];
+  const BROAD_LAW_RE = /(?:POJK|Peraturan\s+OJK|KUH\s*Perdata|Permenkum\w*|Permen\w+|Perpres|Peraturan\s+Pemerintah|Keppres|UU|Undang[- ]Undang)\b/i;
+  const PASAL_REF_RE = /\bPasal\s+(\d+[A-Z]?)(?:\s+ayat\s*\((\d+[a-zA-Z]?)\))?(?:\s+huruf\s+([a-z])(?:\s*(?:s\.?\s?d\.?|sampai\s+dengan|[-–—])\s*([a-z]))?)?/g;
   const pasalBankCache = {};
   const pasalBankLoading = {};
+
+  function escRegex(str) { return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+
+  function setStatuteLaws(list) {
+    STATUTE_LAWS = (list || []).map(function(raw) {
+      const alts = (raw.aliases || []).map(escRegex).sort(function(a, b) { return b.length - a.length; });
+      return {
+        id: raw.id,
+        file: raw.file || ('data/pasal/' + raw.id + '.json'),
+        maxPasal: Number(raw.maxPasal) || 0,
+        letterPasal: Boolean(raw.letterPasal),
+        re: new RegExp('(?:' + alts.join('|') + ')', 'i')
+      };
+    }).filter(function(x) { return x.re.source !== '(?:)'; });
+  }
+
+  let statuteIndexLoaded = false;
+  function loadStatuteIndex() {
+    if (statuteIndexLoaded) return;
+    statuteIndexLoaded = true;
+    fetch(STATUTE_INDEX_FILE).then(function(r) { return r.ok ? r.json() : null; }).then(function(list) {
+      if (!list || !list.length) return;
+      setStatuteLaws(list);
+      const app = document.getElementById('app');
+      if (app && app.children.length) linkifyStatutes(app);
+    }).catch(function() {});
+  }
+
+  setStatuteLaws(STATUTE_FALLBACK);
 
   function loadPasalBank(law) {
     if (pasalBankCache[law.id] !== undefined) return Promise.resolve(pasalBankCache[law.id]);
@@ -2710,20 +2739,22 @@
   }
 
   function detectLawForPasal(text, start, end) {
-    // jendela depan: potong bila ada rujukan "Pasal" lain atau titik koma
-    let rest = text.slice(end, end + 80);
+    // Jendela depan: potong pada rujukan "Pasal" berikutnya / titik koma / baris baru.
+    let rest = text.slice(end, end + 90);
     const stop = rest.search(/\bPasal\b/);
     if (stop > -1) rest = rest.slice(0, stop);
     rest = rest.split(/[;\n]/)[0];
     let best = null;
     STATUTE_LAWS.forEach(function(law) {
       const m = law.re.exec(rest);
-      if (m && (best === null || m.index < best.index)) best = { law: law, index: m.index };
+      if (m && (best === null || m.index < best.index)) best = { law: law, index: m.index, len: m[0].length };
     });
-    const other = OTHER_LAW_RE.exec(rest);
-    if (best && (!other || best.index <= other.index)) return best.law;
-    // jendela belakang: "UU PT Pasal 97" / "dalam UU PT, Pasal 97"
-    let back = text.slice(Math.max(0, start - 45), start);
+    const other = BROAD_LAW_RE.exec(rest);
+    if (best && (!other || best.index <= other.index)) {
+      return { law: best.law, aliasStart: end + best.index, aliasEnd: end + best.index + best.len };
+    }
+    // Jendela belakang: "UU PT Pasal 97" / "dalam UU PT, Pasal 97".
+    let back = text.slice(Math.max(0, start - 55), start);
     const lastPasal = back.lastIndexOf('Pasal');
     if (lastPasal > -1) back = back.slice(lastPasal + 5);
     let bbest = null;
@@ -2731,10 +2762,10 @@
       const m = law.re.exec(back);
       if (m) {
         const tail = back.slice(m.index + m[0].length);
-        if (!OTHER_LAW_RE.test(tail) && (bbest === null || m.index > bbest.index)) bbest = { law: law, index: m.index };
+        if (!BROAD_LAW_RE.test(tail) && (bbest === null || m.index > bbest.index)) bbest = { law: law, index: m.index };
       }
     });
-    return bbest ? bbest.law : null;
+    return bbest ? { law: bbest.law, aliasStart: -1, aliasEnd: -1 } : null;
   }
 
   function linkifyStatutes(root) {
@@ -2756,10 +2787,13 @@
       PASAL_REF_RE.lastIndex = 0;
       let m, last = 0, frag = null;
       while ((m = PASAL_REF_RE.exec(text))) {
-        const law = detectLawForPasal(ctx, m.index, m.index + m[0].length);
-        if (!law) continue;
+        const hit = detectLawForPasal(ctx, m.index, m.index + m[0].length);
+        if (!hit) continue;
+        const law = hit.law;
         if (!law.letterPasal && /[A-Za-z]/.test(m[1])) continue;
         if (law.maxPasal && (!/^\d+$/.test(m[1]) || Number(m[1]) > law.maxPasal)) continue;
+        let linkEnd = m.index + m[0].length;
+        if (hit.aliasEnd > linkEnd && hit.aliasEnd <= text.length) linkEnd = hit.aliasEnd;
         if (!frag) frag = document.createDocumentFragment();
         if (m.index > last) frag.appendChild(document.createTextNode(text.slice(last, m.index)));
         const btn = document.createElement('button');
@@ -2768,10 +2802,12 @@
         btn.setAttribute('data-law', law.id);
         btn.setAttribute('data-pasal', m[1]);
         if (m[2]) btn.setAttribute('data-ayat', m[2]);
-        btn.title = 'Lihat bunyi ' + m[0].replace(/\s+/g, ' ');
-        btn.textContent = m[0];
+        if (m[3]) btn.setAttribute('data-huruf', m[3]);
+        const label = text.slice(m.index, linkEnd);
+        btn.title = 'Lihat bunyi ' + label.replace(/\s+/g, ' ');
+        btn.textContent = label;
         frag.appendChild(btn);
-        last = m.index + m[0].length;
+        last = linkEnd;
         count++;
       }
       if (frag) {
@@ -2822,7 +2858,7 @@
     document.body.classList.remove('pasal-open');
   }
 
-  function openPasalModal(lawId, pasal, ayat) {
+  function openPasalModal(lawId, pasal, ayat, huruf) {
     const law = STATUTE_LAWS.filter(function(x) { return x.id === lawId; })[0];
     if (!law) return;
     const el = ensurePasalModal();
@@ -2835,7 +2871,7 @@
     const srcEl = el.querySelector('#pasal-source');
     pasalCurrent = null;
     lawEl.textContent = 'Memuat bank pasal...';
-    titleEl.textContent = 'Pasal ' + pasal + (ayat ? ' ayat (' + ayat + ')' : '');
+    titleEl.textContent = 'Pasal ' + pasal + (ayat ? ' ayat (' + ayat + ')' : '') + (huruf ? ' huruf ' + huruf : '');
     bodyEl.innerHTML = '<p class="pasal-loading">Memuat bunyi pasal...</p>';
     loadPasalBank(law).then(function(data) {
       if (!data) {
@@ -2851,7 +2887,7 @@
         bodyEl.innerHTML = '<p class="pasal-loading">Bunyi Pasal ' + esc(pasal) + ' belum ada di bank ini.</p>';
         return;
       }
-      const hitPrefix = ayat ? ('(' + ayat + ')') : '';
+      const hitPrefix = ayat ? ('(' + ayat + ')') : (huruf ? (huruf + '.') : '');
       const blocks = (art.blok || []).map(function(b) {
         return { b: b, hit: Boolean(hitPrefix && b.indexOf(hitPrefix) === 0) };
       });
@@ -2866,7 +2902,7 @@
       const hitEl = bodyEl.querySelector('.pasal-ayat.is-hit');
       if (hitEl) hitEl.scrollIntoView({ block: 'nearest' });
       pasalCurrent = {
-        title: 'Pasal ' + pasal + (ayat ? ' ayat (' + ayat + ')' : '') + ' — ' + data.title,
+        title: 'Pasal ' + pasal + (ayat ? ' ayat (' + ayat + ')' : '') + (huruf ? ' huruf ' + huruf : '') + ' — ' + data.title,
         text: (art.blok || []).join('\n')
       };
     });
@@ -2874,7 +2910,7 @@
 
   document.addEventListener('click', function(ev) {
     const ref = ev.target && ev.target.closest ? ev.target.closest('.statute-ref') : null;
-    if (ref) openPasalModal(ref.getAttribute('data-law'), ref.getAttribute('data-pasal'), ref.getAttribute('data-ayat') || '');
+    if (ref) openPasalModal(ref.getAttribute('data-law'), ref.getAttribute('data-pasal'), ref.getAttribute('data-ayat') || '', ref.getAttribute('data-huruf') || '');
   });
 
   // Boot
@@ -2885,6 +2921,7 @@
     saveState();
   }
   applyTheme();
+  loadStatuteIndex();
   handleRouteChange();
   if (navigator.onLine !== false) {
     const startPrefetch = function() { setTimeout(prefetchReadyUnits, 2500); };
