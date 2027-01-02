@@ -1517,13 +1517,30 @@
           (cs.plans || []).map(function(pl) { return '<p style="margin:0 0 8px">' + esc(pl) + '</p>'; }).join('') +
         '</div>' +
         '<p class="kpi-sub" style="margin:0 0 12px">Isi keempat kolom untuk setiap pertanyaan (min. ' + RUBRIC_MIN_CHARS + ' karakter per kolom): dasar hukum, fakta kunci, benturan norma/risiko, dan langkah mitigasi. Kunci 2 terbuka bila seluruh kolom terisi lalu klik <strong>Nilai dengan AI</strong> (atau tempel tautan evaluasi manual yang valid).</p>' +
+        '<details class="gate-guide" id="gate-guide">' +
+          '<summary>Panduan Uji Kritis &mdash; cara menjawab, cara AI menilai, dan cadangan bila kuota AI penuh</summary>' +
+          '<div class="gate-guide-body">' +
+            '<p><strong>Apa yang ditulis di empat kolom.</strong> Jawab seperti menulis nasihat singkat ke klien: rujuk pasal dan peraturannya (bukan sekadar nama undang-undang), pisahkan fakta material dari yang tidak relevan, tunjuk titik benturan norma atau cela kepatuhannya, lalu sebut langkah konkret beserta urutan dan siapa pelaksananya. ' + RUBRIC_MIN_CHARS + ' karakter hanya batas teknis minimal &mdash; jawaban yang cuma satu kalimat akan dinilai rendah oleh AI maupun pengajar.</p>' +
+            '<p><strong>Cara AI menilai.</strong> Setelah tombol diklik, seluruh jawaban rubrikmu dikirim ke Google Gemini (lewat Firebase AI Logic) untuk dibedah sebagai penguji kritis: skor kesiapan 1&ndash;5, tanda &#10003; / &#916; / &#10007; untuk tiap kolom, daftar kesalahan fatal, dan usulan revisi. Hasilnya muncul di kotak <em>Hasil Uji Kritis AI</em> dan tersimpan bersama progresmu. Umpan balik AI bersifat awal dan bisa keliru &mdash; perbaiki jawaban lalu nilai ulang sesering yang kamu mau; kata akhir tetap pada pengajar.</p>' +
+            '<p><strong>Jalur utama.</strong> Isi rubrik semua soal &rarr; klik <em>&#129302; Nilai dengan AI (Gemini)</em> &rarr; tunggu sekitar 10&ndash;60 detik (panggilan pertama bisa lambat) &rarr; hasil tampil &rarr; Kunci 2 terbuka dan tombol kelulusan unit aktif.</p>' +
+            '<p><strong>Bila kuota gratis Gemini sedang penuh.</strong> Kamu akan melihat pesan <em>&ldquo;Kuota gratis Gemini penuh atau terlalu cepat&hellip;&rdquo;</em>. Itu bukan kesalahanmu: kuota harian proyek gratis ini dipakai bersama semua peserta. Pakai jalur cadangan berikut &mdash; hasilnya sama-sama dihitung sah untuk Kunci 2:</p>' +
+            '<ol>' +
+              '<li>Klik tombol <strong>&#128203; Salin Paket Evaluasi Red-Team &amp; Buka Gemini</strong>. Paket berisi kasus, pertanyaan, dan keempat kolom jawabanmu tersalin ke clipboard, dan Gemini terbuka di tab baru.</li>' +
+              '<li>Tempel (Ctrl+V) ke Gemini lalu kirim; tunggu sampai penilaian kritisnya selesai.</li>' +
+              '<li>Jadikan percakapan itu tautan: klik ikon <em>Share</em>/bagikan di Gemini dan salin link-nya. Bila tautan tidak tersedia, salin seluruh balasan Gemini ke Google Docs lalu bagikan dengan akses &ldquo;Siapa saja yang memiliki link&rdquo; (cukup lihat).</li>' +
+              '<li>Tempel URL <em>https://&hellip;</em> itu ke kolom <strong>Tautan Hasil Evaluasi</strong> di bawah kotak hasil.</li>' +
+              '<li>Status Kunci 2 berubah menjadi &ldquo;URL Evaluasi terverifikasi&rdquo; dan langsung terbuka. Kamu tetap boleh mencoba tombol AI lagi beberapa menit kemudian &mdash; kedua jalur boleh dipakai bersamaan.</li>' +
+            '</ol>' +
+            '<p class="kpi-sub" style="margin:0">Pesan kuota penuh biasanya pulih sendiri setelah beberapa menit atau setelah pergantian hari (kuota direset tengah malam waktu Pasifik). Kalau yang muncul justru pesan verifikasi App Check atau permintaan ditolak server, muat ulang halaman lalu coba sekali lagi.</p>' +
+          '</div>' +
+        '</details>' +
         caseQuestionsHtml +
         '<div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:10px">' +
           '<button type="button" class="btn btn-primary" id="btn-ai-eval">&#129302; Nilai dengan AI (Gemini)</button>' +
           '<button type="button" class="btn btn-secondary" id="btn-copy-gemini-bridge">&#128203; Salin Paket Evaluasi Red-Team &amp; Buka Gemini</button>' +
           '<button type="button" class="btn btn-secondary" id="btn-copy-analysis-only">Salin Analisis Saja</button>' +
         '</div>' +
-        '<div class="kpi-sub" id="ai-eval-status" style="margin:0 0 10px">Tombol AI menilai keempat kolom rubrikmu langsung di halaman ini. Jawaban dikirim ke Google Gemini; umpan baliknya bersifat awal dan bisa keliru — tinjau ulang secara kritis.</div>' +
+        '<div class="kpi-sub" id="ai-eval-status" style="margin:0 0 10px">Tombol AI menilai keempat kolom rubrikmu langsung di halaman ini. Jawaban dikirim ke Google Gemini; umpan baliknya bersifat awal dan bisa keliru &mdash; tinjau ulang secara kritis. Bila kuota AI gratis habis, lihat <em>Panduan Uji Kritis</em> di atas rubrik untuk jalur cadangan.</div>' +
         '<div class="dossier-box" id="ai-eval-box" style="' + (gate.aiDone ? '' : 'display:none;') + 'margin-bottom:16px">' +
           '<div class="eyebrow" style="margin-bottom:6px">Hasil Uji Kritis AI' + (gate.aiDone && us.aiEval && us.aiEval.at ? ' &middot; ' + new Date(us.aiEval.at).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : '') + '</div>' +
           '<div id="ai-eval-text" style="white-space:pre-wrap;line-height:1.55">' + (gate.aiDone ? aiEvalHtml(us.aiEval.text) : '') + '</div>' +
@@ -2310,6 +2327,14 @@
           }
           const errMsg = (res && res.error) || 'Gagal.';
           if (statusEl) statusEl.textContent = errMsg;
+          if (/kuota/i.test(errMsg)) {
+            const guide = document.getElementById('gate-guide');
+            if (guide && !guide.open) {
+              guide.open = true;
+              guide.scrollIntoView({ block: 'start' });
+              window.scrollBy(0, -140); // sisakan ruang untuk header tab yang menempel
+            }
+          }
           showToast('AI gagal: ' + errMsg, 'warn');
         } catch (e) {
           const msg = (e && e.message) || String(e);

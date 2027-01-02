@@ -62,9 +62,11 @@
         '<ul>' +
           '<li><strong>Kunci 1 — Kuis Presisi.</strong> Kerjakan 10 soal pilihan ganda lalu klik <em>Nilai Jawaban Kuis</em>. ' +
           'Lulus bila skor <strong>≥80</strong> (minimal 8 benar). Boleh diulang.</li>' +
-          '<li><strong>Kunci 2 — Uji Kritis.</strong> Jawab tiga pertanyaan studi kasus (masing-masing minimal 30 karakter), ' +
-          'salin paketnya ke Gemini Pro lewat tombol <em>Salin Paket Evaluasi</em>, simpan percakapan Gemini / dokumen sebagai tautan ' +
-          'yang bisa dibuka, lalu tempel URL-nya di kolom <em>Tautan Hasil Evaluasi</em>.</li>' +
+          '<li><strong>Kunci 2 — Uji Kritis.</strong> Jawab tiga pertanyaan studi kasus di rubrik empat kolom ' +
+          '(dasar hukum, fakta kunci, benturan norma/risiko, langkah mitigasi), lalu klik <em>Nilai dengan AI (Gemini)</em>: ' +
+          'penilaian kritis Gemini langsung muncul di halaman dan Kunci 2 terbuka. Bila kuota AI gratis sedang penuh, ' +
+          'pakai tombol <em>Salin Paket Evaluasi Red-Team &amp; Buka Gemini</em> lalu tempel tautan hasilnya di kolom ' +
+          '<em>Tautan Hasil Evaluasi</em>. Langkah lengkap kedua jalur ada di panel <em>Panduan Uji Kritis</em> di tab 04.</li>' +
         '</ul>' +
         '<p>Kalau dua kunci terbuka, tombol <strong>Tandai Unit Selesai</strong> aktif. Setelah ditandai, status unit menjadi ' +
         '<strong>Selesai</strong> dan durasi belajarnya mulai dihitung ke rekap jam di beranda.</p>'
