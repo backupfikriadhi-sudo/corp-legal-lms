@@ -1391,6 +1391,29 @@
       .replace(/^### (.+)$/gm, '<strong>$1</strong>');
   }
 
+  // Lembar Tugas untuk unit praktik (key opsional `taskSheet` di file unit):
+  // menampilkan keluaran yang diminta, langkah kerja, format, dan rubrik penilaiannya.
+  function taskSheetHtml(unit) {
+    const ts = unit && unit.taskSheet;
+    if (!ts || typeof ts !== 'object') return '';
+    const steps = (ts.steps || []).map(function(s) { return '<li>' + esc(s) + '</li>'; }).join('');
+    const fmt = (ts.format || []).map(function(s) { return '<li>' + esc(s) + '</li>'; }).join('');
+    const rub = (ts.rubric || []).map(function(r) {
+      return '<tr><td>' + esc(r.criterion || '') + '</td><td style="white-space:nowrap">' + esc(r.weight || '') + '</td><td>' + esc(r.look || '') + '</td></tr>';
+    }).join('');
+    return (
+      '<div class="dossier-box task-sheet" id="task-sheet" style="border-left-color:var(--accent-primary)">' +
+        '<div class="eyebrow">Lembar Tugas</div>' +
+        '<p style="margin:6px 0 8px"><strong>Yang harus kamu hasilkan:</strong> ' + esc(ts.deliverable || '') + '</p>' +
+        (ts.goal ? '<p style="margin:0 0 10px">' + esc(ts.goal) + '</p>' : '') +
+        (steps ? '<div class="eyebrow" style="margin:10px 0 4px">Langkah kerja</div><ol style="margin:0 0 10px;padding-left:22px">' + steps + '</ol>' : '') +
+        (fmt ? '<div class="eyebrow" style="margin:10px 0 4px">Format keluaran</div><ul style="margin:0 0 10px;padding-left:22px">' + fmt + '</ul>' : '') +
+        (rub ? '<div class="eyebrow" style="margin:10px 0 6px">Rubrik penilaian &mdash; dipakai AI dan pengajar</div><div class="audit-table-wrap"><table class="audit-table"><thead><tr><th>Kriteria</th><th>Bobot</th><th>Ciri jawaban kuat</th></tr></thead><tbody>' + rub + '</tbody></table></div>' : '') +
+        '<p class="kpi-sub" style="margin:10px 0 0">Jawaban rubrik di bawah dinilai terhadap kriteria ini; umpan balik AI akan menyebut kriteria yang belum terpenuhi.</p>' +
+      '</div>'
+    );
+  }
+
   function renderTabGate(unit, us) {
     const gate = evaluateGateStatus(unit, us);
     const quizList = unit.quiz || [];
@@ -1516,6 +1539,7 @@
           '<p style="margin:0 0 10px">' + esc(cs.intro) + '</p>' +
           (cs.plans || []).map(function(pl) { return '<p style="margin:0 0 8px">' + esc(pl) + '</p>'; }).join('') +
         '</div>' +
+        taskSheetHtml(unit) +
         '<p class="kpi-sub" style="margin:0 0 12px">Isi keempat kolom untuk setiap pertanyaan (min. ' + RUBRIC_MIN_CHARS + ' karakter per kolom): dasar hukum, fakta kunci, benturan norma/risiko, dan langkah mitigasi. Kunci 2 terbuka bila seluruh kolom terisi lalu klik <strong>Nilai dengan AI</strong> (atau tempel tautan evaluasi manual yang valid).</p>' +
         '<details class="gate-guide" id="gate-guide">' +
           '<summary>Panduan Uji Kritis &mdash; cara menjawab, cara AI menilai, dan cadangan bila kuota AI penuh</summary>' +
@@ -2410,6 +2434,7 @@
 
   function buildGeminiRedTeamPrompt(unit, us) {
     const cs = unit.caseStudy || { title: '', questions: [] };
+    const ts = unit.taskSheet && typeof unit.taskSheet === 'object' ? unit.taskSheet : null;
     const answersBlock = (cs.questions || []).map(function(q, idx) {
       const r = getRubricEntry(us, q.id);
       const blocks = RUBRIC_FIELDS.map(function(f) {
@@ -2418,12 +2443,23 @@
       return '### ' + (idx + 1) + '. ' + q.label + '\n' + blocks;
     }).join('\n\n');
 
+    const taskBlock = ts ? [
+      '',
+      '**Lembar tugas unit.** Keluaran yang diminta: ' + (ts.deliverable || '-') + (ts.goal ? '\nTujuan tugas: ' + ts.goal : ''),
+      ((ts.rubric || []).length
+        ? '**Rubrik penilaian resmi unit — nilai jawaban terhadap kriteria ini dan sebut kriteria mana yang belum terpenuhi:**\n' + ts.rubric.map(function(r) {
+            return '- ' + (r.criterion || '') + (r.weight ? ' (' + r.weight + ')' : '') + (r.look ? ': ' + r.look : '');
+          }).join('\n')
+        : '')
+    ].filter(Boolean).join('\n') : '';
+
     return [
       'Rene, tolong jalankan **Mode Red-Team (Evaluasi Kritis Tanpa Ampun)** atas jawaban rubrik analisis kasus saya untuk modul **' + unit.code + ' (' + unit.shortTitle + ')**.',
       'Koreksi setiap lompatan logika, pasal yang terlewat, benturan lintas-rezim yang kurang tajam, atau celah prosedural dari rekomendasi saya. Jangan beri validasi dangkal; berikan skor kesiapan praktik (1-5) serta revisi kritis jika masih ada cacat.',
       '',
       '**Kasus:** ' + cs.title,
-      '**Skor Kuis Presisi Kunci 1:** ' + (us.quizScore !== null ? us.quizScore + '%' : 'Belum dikerjakan'),
+      '**Skor Kuis Presisi Kunci 1:** ' + (us.quizScore !== null ? us.quizScore + '%' : 'Belum dikerjakan') +
+      taskBlock,
       '',
       answersBlock
     ].join('\n');
