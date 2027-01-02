@@ -66,8 +66,189 @@
    "PP No 8 Tahun 2021",
    "PP Nomor 8 Tahun 2021",
    "Peraturan Pemerintah Nomor 8 Tahun 2021",
-   "Peraturan Pemerintah No. 8 Tahun 2021",
-   "Peraturan Pemerintah tentang Modal Dasar Perseroan"
+   "Peraturan Pemerintah No. 8 Tahun 2021"
+  ]
+ },
+ {
+  "id": "pp-7-2021",
+  "short": "PP 7/2021",
+  "title": "Peraturan Pemerintah Nomor 7 Tahun 2021 tentang Kemudahan, Pelindungan, dan Pemberdayaan Koperasi dan Usaha Mikro, Kecil, dan Menengah",
+  "file": "data/pasal/pp-7-2021.json",
+  "maxPasal": 143,
+  "letterPasal": false,
+  "aliases": [
+   "PP 7/2021",
+   "PP No. 7 Tahun 2021",
+   "PP No 7 Tahun 2021",
+   "PP Nomor 7 Tahun 2021",
+   "Peraturan Pemerintah Nomor 7 Tahun 2021",
+   "Peraturan Pemerintah No. 7 Tahun 2021"
+  ]
+ },
+ {
+  "id": "perpres-13-2018",
+  "short": "Perpres 13/2018",
+  "title": "Peraturan Presiden Nomor 13 Tahun 2018 tentang Penerapan Prinsip Mengenali Pemilik Manfaat dari Korporasi dalam rangka Pencegahan dan Pemberantasan Tindak Pidana Pencucian Uang dan Tindak Pidana Pendanaan Terorisme",
+  "file": "data/pasal/perpres-13-2018.json",
+  "maxPasal": 31,
+  "letterPasal": false,
+  "aliases": [
+   "Perpres 13/2018",
+   "Perpres No. 13 Tahun 2018",
+   "Perpres Nomor 13 Tahun 2018",
+   "Peraturan Presiden Nomor 13 Tahun 2018",
+   "Peraturan Presiden No. 13 Tahun 2018",
+   "Perpres 13 Tahun 2018"
+  ]
+ },
+ {
+  "id": "uu-25-2007",
+  "short": "UU 25/2007 (UU PM)",
+  "title": "Undang-Undang Nomor 25 Tahun 2007 tentang Penanaman Modal",
+  "file": "data/pasal/uu-25-2007.json",
+  "maxPasal": 40,
+  "letterPasal": false,
+  "aliases": [
+   "UU 25/2007",
+   "UU No. 25 Tahun 2007",
+   "UU No 25 Tahun 2007",
+   "UU Nomor 25 Tahun 2007",
+   "UU Penanaman Modal",
+   "Undang-Undang Nomor 25 Tahun 2007"
+  ]
+ },
+ {
+  "id": "uu-31-1999",
+  "short": "UU 31/1999 (Tipikor)",
+  "title": "Undang-Undang Nomor 31 Tahun 1999 tentang Pemberantasan Tindak Pidana Korupsi",
+  "file": "data/pasal/uu-31-1999.json",
+  "maxPasal": 45,
+  "letterPasal": false,
+  "aliases": [
+   "UU 31/1999",
+   "UU Tipikor",
+   "UU No. 31 Tahun 1999",
+   "UU No 31 Tahun 1999",
+   "UU Nomor 31 Tahun 1999",
+   "Undang-Undang Nomor 31 Tahun 1999"
+  ]
+ },
+ {
+  "id": "permenkum-24-2026",
+  "short": "Permenkum 24/2026",
+  "title": "Peraturan Menteri Hukum Republik Indonesia Nomor 24 Tahun 2026 tentang Layanan di Bidang Badan Usaha",
+  "file": "data/pasal/permenkum-24-2026.json",
+  "maxPasal": 154,
+  "letterPasal": false,
+  "aliases": [
+   "Permenkum 24/2026",
+   "Permenkum No. 24 Tahun 2026",
+   "Permenkum No 24 Tahun 2026",
+   "Permenkum Nomor 24 Tahun 2026",
+   "Permenkum 24 Tahun 2026",
+   "Permenkumham 24/2026",
+   "Permenkumham Nomor 24 Tahun 2026",
+   "Peraturan Menteri Hukum Nomor 24 Tahun 2026"
+  ]
+ },
+ {
+  "id": "permenkum-2-2025",
+  "short": "Permenkum 2/2025",
+  "title": "Peraturan Menteri Hukum Republik Indonesia Nomor 2 Tahun 2025 tentang Verifikasi dan Pengawasan Pemilik Manfaat Korporasi",
+  "file": "data/pasal/permenkum-2-2025.json",
+  "maxPasal": 28,
+  "letterPasal": false,
+  "aliases": [
+   "Permenkum 2/2025",
+   "Permenkum No. 2 Tahun 2025",
+   "Permenkum No 2 Tahun 2025",
+   "Permenkum Nomor 2 Tahun 2025",
+   "Permenkum 2 Tahun 2025",
+   "Permenkumham 2/2025",
+   "Permenkumham Nomor 2 Tahun 2025",
+   "Peraturan Menteri Hukum Nomor 2 Tahun 2025"
+  ]
+ },
+ {
+  "id": "pojk-15-2020",
+  "short": "POJK 15/2020",
+  "title": "Peraturan Otoritas Jasa Keuangan Nomor 15/POJK.04/2020 tentang Rencana dan Penyelenggaraan Rapat Umum Pemegang Saham Perusahaan Terbuka",
+  "file": "data/pasal/pojk-15-2020.json",
+  "maxPasal": 65,
+  "letterPasal": false,
+  "aliases": [
+   "POJK 15/2020",
+   "POJK 15/POJK.04/2020",
+   "POJK No. 15/POJK.04/2020",
+   "POJK Nomor 15/POJK.04/2020",
+   "POJK No 15/POJK.04/2020",
+   "Peraturan OJK Nomor 15/POJK.04/2020",
+   "Peraturan Otoritas Jasa Keuangan Nomor 15/POJK.04/2020"
+  ]
+ },
+ {
+  "id": "pojk-17-2020",
+  "short": "POJK 17/2020",
+  "title": "Peraturan Otoritas Jasa Keuangan Nomor 17/POJK.04/2020 tentang Transaksi Material dan Perubahan Kegiatan Usaha",
+  "file": "data/pasal/pojk-17-2020.json",
+  "maxPasal": 39,
+  "letterPasal": false,
+  "aliases": [
+   "POJK 17/2020",
+   "POJK 17/POJK.04/2020",
+   "POJK No. 17/POJK.04/2020",
+   "POJK Nomor 17/POJK.04/2020",
+   "POJK No 17/POJK.04/2020",
+   "Peraturan OJK Nomor 17/POJK.04/2020",
+   "Peraturan Otoritas Jasa Keuangan Nomor 17/POJK.04/2020"
+  ]
+ },
+ {
+  "id": "pojk-55-2015",
+  "short": "POJK 55/2015",
+  "title": "Peraturan Otoritas Jasa Keuangan Nomor 55/POJK.04/2015 tentang Pembentukan dan Pedoman Pelaksanaan Kerja Komite Audit",
+  "file": "data/pasal/pojk-55-2015.json",
+  "maxPasal": 24,
+  "letterPasal": false,
+  "aliases": [
+   "POJK 55/2015",
+   "POJK 55/POJK.04/2015",
+   "POJK No. 55/POJK.04/2015",
+   "POJK Nomor 55/POJK.04/2015",
+   "Peraturan OJK Nomor 55/POJK.04/2015",
+   "Peraturan Otoritas Jasa Keuangan Nomor 55/POJK.04/2015"
+  ]
+ },
+ {
+  "id": "pojk-33-2014",
+  "short": "POJK 33/2014",
+  "title": "Peraturan Otoritas Jasa Keuangan Nomor 33/POJK.04/2014 tentang Direksi dan Dewan Komisaris Emiten atau Perusahaan Publik",
+  "file": "data/pasal/pojk-33-2014.json",
+  "maxPasal": 44,
+  "letterPasal": false,
+  "aliases": [
+   "POJK 33/2014",
+   "POJK 33/POJK.04/2014",
+   "POJK No. 33/POJK.04/2014",
+   "POJK Nomor 33/POJK.04/2014",
+   "Peraturan OJK Nomor 33/POJK.04/2014",
+   "Peraturan Otoritas Jasa Keuangan Nomor 33/POJK.04/2014"
+  ]
+ },
+ {
+  "id": "pojk-42-2020",
+  "short": "POJK 42/2020",
+  "title": "Peraturan Otoritas Jasa Keuangan Nomor 42/POJK.04/2020 tentang Transaksi Afiliasi dan Transaksi Benturan Kepentingan",
+  "file": "data/pasal/pojk-42-2020.json",
+  "maxPasal": 32,
+  "letterPasal": false,
+  "aliases": [
+   "POJK 42/2020",
+   "POJK 42/POJK.04/2020",
+   "POJK No. 42/POJK.04/2020",
+   "POJK Nomor 42/POJK.04/2020",
+   "Peraturan OJK Nomor 42/POJK.04/2020",
+   "Peraturan Otoritas Jasa Keuangan Nomor 42/POJK.04/2020"
   ]
  }
 ]

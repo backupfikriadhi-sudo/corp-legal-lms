@@ -2750,7 +2750,10 @@
       if (m && (best === null || m.index < best.index)) best = { law: law, index: m.index, len: m[0].length };
     });
     const other = BROAD_LAW_RE.exec(rest);
-    if (best && (!other || best.index <= other.index)) {
+    // Di antara "Pasal ..." dan nama peraturan hanya boleh tanda baca/spasi - mencegah
+    // "Pasal 5 dan dalam UU PT" (UU PT milik rujukan lain) ikut tertaut.
+    const gapOk = Boolean(best) && /^[\s,()\-\u2013]*$/.test(rest.slice(0, best.index));
+    if (best && gapOk && (!other || best.index <= other.index)) {
       return { law: best.law, aliasStart: end + best.index, aliasEnd: end + best.index + best.len };
     }
     // Jendela belakang: "UU PT Pasal 97" / "dalam UU PT, Pasal 97" (tidak menyeberang titik koma).
@@ -2764,7 +2767,10 @@
       const m = law.re.exec(back);
       if (m) {
         const tail = back.slice(m.index + m[0].length);
-        if (!BROAD_LAW_RE.test(tail) && (bbest === null || m.index > bbest.index)) bbest = { law: law, index: m.index };
+        // Pola terbalik hanya sah bila di antara nama peraturan dan "Pasal" tidak ada kata lain
+        // ("UU PT Pasal 97", "PP 8/2021 (Pasal 5)"); "Pasal 44 UU HKPD), ... Pasal 4" ditolak.
+        const onlyPunct = /^[\s,()\/\u2013\u2014.-]*$/.test(tail);
+        if (onlyPunct && (bbest === null || m.index > bbest.index)) bbest = { law: law, index: m.index };
       }
     });
     return bbest ? { law: bbest.law, aliasStart: -1, aliasEnd: -1 } : null;
