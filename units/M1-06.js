@@ -693,5 +693,54 @@ window.registerLmsUnit({
     "Peta Struktur Modal & Uji Rasio 25% BBCA: Catat perbedaan yuridis antara Modal Dasar (Rp5,5 T / 440 M saham), Modal Ditempatkan & Disetor Penuh (Rp1,54 T / 123,275 M saham = 28,02%, lolos batas minimal 25% Pasal 33 UU PT dengan buffer 3,02%), Portepel (71,98%), dan Nilai Nominal (Rp12,50), beserta perbedaannya dengan klasifikasi ganda SHSM (POJK 22/2021) pada GOTO.",
     "Mekanisme Penguncian Pasal 3 AD PT Tbk: Catat tiga lapis gerbang perubahan kegiatan usaha PT Publik — studi kelayakan Penilai independen & RUPS mata acara khusus (Pasal 22-23 POJK 17/2020), Persetujuan Menteri Hukum dalam tenggat 30 hari (Pasal 21 ayat (2) & (5) UU PT jo. Pasal 8 ayat (3) Permenkum 24/2026), serta keselarasan KBLI 2025 (PerBPS 7/2025) dan izin sektoral.",
     "Pemetaan Kepemilikan 3 Lapis & Matriks Kuorum: Catat cara membedakan Registered Shareholder (PT Dwimuria Investama Andalan 54,94%), Free Float murni (mengecualikan pengendali, afiliasi pengendali, Direksi/Komisaris, saham treasuri, dan lock-up sesuai Peraturan BEI I-A), UBO (Robert Budi Hartono & Michael Bambang Hartono sesuai Perpres 13/2018 jo. Permenkum 2/2025), kewajiban lapor share pledge (POJK 4/2024), serta dampaknya pada kuorum RUPS Biasa (>50%) vs Perubahan AD (>2/3), >50% Aset (>3/4), dan RUPS Independen."
-  ]
+  ],
+  "taskSheet": {
+    "deliverable": "Catatan temuan audit (LDD cepat) atas tiga rangkaian fakta PT Nusantara Logistik Digital Tbk: kesimpulan sah atau tidak tiap tindakan, dasar hukumnya, dan langkah koreksi yang harus diambil.",
+    "goal": "Kerjakan seperti konsultan hukum yang diminta menilai kelayakan dokumen korporasi sebelum transaksi: baca dokumen berlapis, uji keabsahannya, hitung ulang angkanya, lalu nyatakan temuan tanpa berputar.",
+    "steps": [
+      "Lakukan layered charter review: bandingkan Akta Pendirian, akta perubahan terakhir, dan Akta PKR terhadap Pasal 3 Anggaran Dasar serta kegiatan usaha yang benar-benar dijalankan.",
+      "Uji ultra vires tindakan Direksi dan telusuri status izin perubahan Pasal 3 Anggaran Dasar pada sistem SABH Ditjen AHU.",
+      "Hitung ulang struktur modal: modal dasar, modal ditempatkan dan disetor, portepel, serta batas rasio penyetoran 25%.",
+      "Hitung ulang hak suara aktif setelah memperhitungkan saham treasuri, gadai, dan komposisi pemegang saham yang sebenarnya.",
+      "Simpulkan per rangkaian fakta: cacat hukum korporasi, celah kepatuhan pasar modal, dan langkah koreksi penutupnya."
+    ],
+    "format": [
+      "Tulis per rangkaian fakta (rantai akta, struktur modal, pemegang saham) sebagai blok temuan yang terpisah.",
+      "Setiap temuan: fakta, norma yang dilanggar, akibat hukum, langkah koreksi.",
+      "Angka hasil hitung ulang ditulis di dalam teks, bukan hanya dirujuk.",
+      "Akhiri dengan ringkasan eksekutif berisi tiga temuan terberat dan dampaknya bagi transaksi."
+    ],
+    "rubric": [
+      {
+        "criterion": "Ketepatan uji ultra vires dan Pasal 3 Anggaran Dasar",
+        "weight": "25%",
+        "look": "Menguji tindakan Direksi terhadap maksud-tujuan dan kegiatan usaha sekaligus, bukan menyamakan keduanya."
+      },
+      {
+        "criterion": "Matematika permodalan dan status izin SABH",
+        "weight": "25%",
+        "look": "Hitungan modal dasar, portepel, rasio 25%, dan status persetujuan Menteri benar serta disertai dasar normanya."
+      },
+      {
+        "criterion": "Hak suara aktif, kuorum, dan keterbukaan pasar modal",
+        "weight": "25%",
+        "look": "Menghitung ulang hak suara setelah saham treasuri dan gadai, lalu menilai dampaknya pada kuorum dan kewajiban pengungkapan."
+      },
+      {
+        "criterion": "Disiplin kutipan norma dan dokumen",
+        "weight": "15%",
+        "look": "Menyebut pasal, POJK, dan dokumen sumber yang tepat; tidak mengarang angka atau putusan."
+      },
+      {
+        "criterion": "Ringkasan eksekutif dan kejelasan",
+        "weight": "10%",
+        "look": "Tiga temuan terberat dan langkah koreksinya terbaca jelas oleh pemberi kerja."
+      }
+    ],
+    "artifact": {
+      "label": "Catatan Temuan Audit (LDD Cepat)",
+      "minChars": 800,
+      "placeholder": "Tiga blok temuan: (1) rantai akta & Pasal 3 AD, (2) struktur modal & izin SABH, (3) pemegang saham, hak suara & pasar modal. Tiap blok: fakta, norma, akibat hukum, koreksi."
+    }
+  }
 });
