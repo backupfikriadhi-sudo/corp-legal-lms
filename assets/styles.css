@@ -2218,3 +2218,53 @@ a:hover {
   outline: none;
   border-color: var(--border-accent);
 }
+
+/* ---------- Bank Pasal: rujukan pasal yang bisa diklik ---------- */
+.statute-ref {
+  display: inline;
+  font: inherit;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  border: none;
+  border-bottom: 1px dotted var(--accent-primary);
+  color: var(--accent-primary-hover, var(--accent-primary));
+  cursor: pointer;
+  text-align: left;
+  line-height: inherit;
+}
+.statute-ref:hover { background: var(--accent-primary-soft); border-radius: 3px; }
+.statute-ref:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; border-radius: 3px; }
+body.pasal-open { overflow: hidden; }
+.pasal-overlay {
+  position: fixed; inset: 0; z-index: 9600;
+  background: rgba(6, 9, 15, 0.78);
+  display: flex; align-items: center; justify-content: center;
+  padding: 16px;
+}
+.pasal-overlay.is-hidden { display: none; }
+.pasal-card {
+  width: 100%; max-width: 780px; max-height: 88vh;
+  display: flex; flex-direction: column;
+  background: var(--bg-card); color: var(--text-primary);
+  border: 1px solid var(--border-strong); border-radius: 16px;
+  box-shadow: var(--shadow-lg); overflow: hidden;
+}
+.pasal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 18px 20px 12px; border-bottom: 1px solid var(--border-subtle); }
+.pasal-title { margin: 4px 0 0; font-size: 19px; line-height: 1.3; }
+.pasal-close { flex-shrink: 0; width: 34px; height: 34px; border-radius: 9px; border: 1px solid var(--border-strong); background: transparent; color: var(--text-secondary); font-size: 20px; line-height: 1; cursor: pointer; }
+.pasal-close:hover { color: var(--text-primary); border-color: var(--border-accent); }
+.pasal-body { padding: 16px 20px; overflow: auto; font-size: 14px; line-height: 1.65; color: var(--text-secondary); }
+.pasal-ayat { margin: 0 0 10px; }
+.pasal-ayat.is-hit { background: var(--accent-primary-soft); border-left: 3px solid var(--accent-primary); padding: 8px 10px; border-radius: 6px; color: var(--text-primary); }
+.pasal-penjelasan { margin-top: 14px; padding-top: 10px; border-top: 1px dashed var(--border-subtle); }
+.pasal-penjelasan summary { cursor: pointer; font-weight: 700; font-size: 13.5px; color: var(--text-primary); }
+.pasal-penjelasan p { margin: 8px 0 0; }
+.pasal-foot { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; padding: 12px 20px 16px; border-top: 1px solid var(--border-subtle); }
+.pasal-note { flex: 1 1 320px; font-size: 11.5px; line-height: 1.5; color: var(--text-muted); }
+.pasal-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.pasal-loading { color: var(--text-muted); font-style: italic; }
+@media (max-width: 520px) {
+  .pasal-card { max-height: 92vh; }
+  .pasal-head, .pasal-body, .pasal-foot { padding-left: 14px; padding-right: 14px; }
+}
