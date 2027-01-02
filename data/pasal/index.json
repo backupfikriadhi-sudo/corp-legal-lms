@@ -250,5 +250,108 @@
    "Peraturan OJK Nomor 42/POJK.04/2020",
    "Peraturan Otoritas Jasa Keuangan Nomor 42/POJK.04/2020"
   ]
+ },
+ {
+  "id": "uu-36-2008",
+  "short": "UU PPh",
+  "title": "Undang-Undang Nomor 36 Tahun 2008 tentang Perubahan keempat atas Undang-Undang Nomor 7 Tahun 1983 tentang Pajak Penghasilan",
+  "file": "data/pasal/uu-36-2008.json",
+  "maxPasal": 43,
+  "letterPasal": false,
+  "aliases": [
+   "UU PPh",
+   "UU No. 36 Tahun 2008",
+   "UU Nomor 36 Tahun 2008",
+   "Undang-Undang Pajak Penghasilan",
+   "UU Pajak Penghasilan"
+  ]
+ },
+ {
+  "id": "pp-18-2021",
+  "short": "PP 18/2021",
+  "title": "Peraturan Pemerintah Nomor 18 Tahun 2021 tentang Hak Pengelolaan, Hak atas Tanah, Satuan Rumah Susun, dan Pendaftaran Tanah",
+  "file": "data/pasal/pp-18-2021.json",
+  "maxPasal": 112,
+  "letterPasal": false,
+  "aliases": [
+   "PP 18/2021",
+   "PP No. 18 Tahun 2021",
+   "PP Nomor 18 Tahun 2021",
+   "Peraturan Pemerintah Nomor 18 Tahun 2021"
+  ]
+ },
+ {
+  "id": "pp-20-2026",
+  "short": "PP 20/2026",
+  "title": "Peraturan Pemerintah Nomor 20 Tahun 2026 tentang Perubahan atas Peraturan Pemerintah Nomor 55 Tahun 2022 tentang Penyesuaian Pengaturan di Bidang Pajak Penghasilan",
+  "file": "data/pasal/pp-20-2026.json",
+  "maxPasal": 60,
+  "letterPasal": false,
+  "aliases": [
+   "PP 20/2026",
+   "PP No. 20 Tahun 2026",
+   "PP Nomor 20 Tahun 2026",
+   "Peraturan Pemerintah Nomor 20 Tahun 2026"
+  ]
+ },
+ {
+  "id": "permenkum-49-2025",
+  "short": "Permenkum 49/2025",
+  "title": "Peraturan Menteri Hukum Nomor 49 Tahun 2025 tentang Badan Usaha",
+  "file": "data/pasal/permenkum-49-2025.json",
+  "maxPasal": 160,
+  "letterPasal": false,
+  "aliases": [
+   "Permenkum 49/2025",
+   "Permenkum No. 49 Tahun 2025",
+   "Permenkum Nomor 49 Tahun 2025",
+   "Permenkumham 49/2025",
+   "Permenkumham Nomor 49 Tahun 2025"
+  ]
+ },
+ {
+  "id": "permenkum-35-2026",
+  "short": "Permenkum 35/2026",
+  "title": "Peraturan Menteri Hukum Nomor 35 Tahun 2026 tentang Layanan Hukum",
+  "file": "data/pasal/permenkum-35-2026.json",
+  "maxPasal": 120,
+  "letterPasal": false,
+  "aliases": [
+   "Permenkum 35/2026",
+   "Permenkum No. 35 Tahun 2026",
+   "Permenkum Nomor 35 Tahun 2026",
+   "Permenkumham 35/2026",
+   "Permenkumham Nomor 35 Tahun 2026"
+  ]
+ },
+ {
+  "id": "pojk-22-2021",
+  "short": "POJK 22/2021",
+  "title": "Peraturan Otoritas Jasa Keuangan Nomor 22/POJK.04/2021 tentang Penyelenggaraan Rapat Umum Pemegang Saham Perusahaan Terbuka Secara Elektronik",
+  "file": "data/pasal/pojk-22-2021.json",
+  "maxPasal": 50,
+  "letterPasal": false,
+  "aliases": [
+   "POJK 22/2021",
+   "POJK 22/POJK.04/2021",
+   "POJK No. 22/POJK.04/2021",
+   "POJK Nomor 22/POJK.04/2021",
+   "Peraturan OJK Nomor 22/POJK.04/2021"
+  ]
+ },
+ {
+  "id": "pojk-21-2015",
+  "short": "POJK 21/2015",
+  "title": "Peraturan Otoritas Jasa Keuangan Nomor 21/POJK.04/2015 tentang Penerapan Pedoman Tata Kelola Perusahaan Terbuka",
+  "file": "data/pasal/pojk-21-2015.json",
+  "maxPasal": 30,
+  "letterPasal": false,
+  "aliases": [
+   "POJK 21/2015",
+   "POJK 21/POJK.04/2015",
+   "POJK No. 21/POJK.04/2015",
+   "POJK Nomor 21/POJK.04/2015",
+   "Peraturan OJK Nomor 21/POJK.04/2015"
+  ]
  }
 ]
