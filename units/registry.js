@@ -26,7 +26,8 @@ window.LMS_READY_UNITS = [
   'M1-15',
   'M1-16',
   'M1-17',
-  'M1-18'
+  'M1-18',
+  'M1-19'
 ];
 
 window.LMS_UNITS = window.LMS_UNITS || {};
