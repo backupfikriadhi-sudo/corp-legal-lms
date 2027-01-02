@@ -353,5 +353,164 @@
    "POJK Nomor 21/POJK.04/2015",
    "Peraturan OJK Nomor 21/POJK.04/2015"
   ]
+ },
+ {
+  "id": "uu-16-2025",
+  "short": "UU 16/2025 (BUMN)",
+  "title": "Undang-Undang Nomor 16 Tahun 2025 tentang Perubahan keempat atas Undang-Undang Nomor 19 Tahun 2003 tentang Badan Usaha Milik Negara",
+  "file": "data/pasal/uu-16-2025.json",
+  "maxPasal": 0,
+  "letterPasal": false,
+  "aliases": [
+   "UU 16/2025",
+   "UU No. 16 Tahun 2025",
+   "UU Nomor 16 Tahun 2025",
+   "Undang-Undang Nomor 16 Tahun 2025"
+  ]
+ },
+ {
+  "id": "uu-1-2025",
+  "short": "UU 1/2025 (BUMN)",
+  "title": "Undang-Undang Nomor 1 Tahun 2025 tentang Perubahan ketiga atas Undang-Undang Nomor 19 Tahun 2003 tentang Badan Usaha Milik Negara",
+  "file": "data/pasal/uu-1-2025.json",
+  "maxPasal": 0,
+  "letterPasal": false,
+  "aliases": [
+   "UU 1/2025",
+   "UU No. 1 Tahun 2025",
+   "UU Nomor 1 Tahun 2025",
+   "Undang-Undang Nomor 1 Tahun 2025"
+  ]
+ },
+ {
+  "id": "pojk-29-2023",
+  "short": "POJK 29/2023",
+  "title": "Peraturan Otoritas Jasa Keuangan Nomor 29/POJK.04/2023 tentang Pembelian Kembali Saham yang Dikeluarkan oleh Perusahaan Terbuka",
+  "file": "data/pasal/pojk-29-2023.json",
+  "maxPasal": 51,
+  "letterPasal": false,
+  "aliases": [
+   "POJK 29/2023",
+   "POJK 29/POJK.04/2023",
+   "POJK No. 29/POJK.04/2023",
+   "POJK Nomor 29/POJK.04/2023",
+   "Peraturan OJK Nomor 29/POJK.04/2023"
+  ]
+ },
+ {
+  "id": "pojk-4-2024",
+  "short": "POJK 4/2024",
+  "title": "Peraturan Otoritas Jasa Keuangan Nomor 4/POJK.04/2024 tentang Laporan Kepemilikan atau Setiap Perubahan Kepemilikan Saham Perusahaan Terbuka dan Aktivitas Menjaminkan Saham Perusahaan Terbuka",
+  "file": "data/pasal/pojk-4-2024.json",
+  "maxPasal": 13,
+  "letterPasal": false,
+  "aliases": [
+   "POJK 4/2024",
+   "POJK 4/POJK.04/2024",
+   "POJK No. 4/POJK.04/2024",
+   "POJK Nomor 4/POJK.04/2024",
+   "Peraturan OJK Nomor 4/POJK.04/2024"
+  ]
+ },
+ {
+  "id": "pojk-14-2025",
+  "short": "POJK 14/2025",
+  "title": "Peraturan Otoritas Jasa Keuangan Nomor 14/POJK.04/2025 tentang Pelaksanaan Rapat Umum Pemegang Saham, Rapat Umum Pemegang Obligasi, dan Rapat Umum Pemegang Sukuk Secara Elektronik",
+  "file": "data/pasal/pojk-14-2025.json",
+  "maxPasal": 29,
+  "letterPasal": false,
+  "aliases": [
+   "POJK 14/2025",
+   "POJK 14/POJK.04/2025",
+   "POJK No. 14/POJK.04/2025",
+   "POJK Nomor 14/POJK.04/2025",
+   "Peraturan OJK Nomor 14/POJK.04/2025"
+  ]
+ },
+ {
+  "id": "pojk-13-2023",
+  "short": "POJK 13/2023",
+  "title": "Peraturan Otoritas Jasa Keuangan Nomor 13/POJK.04/2023 tentang Kebijakan Menjaga Kinerja dan Stabilitas Pasar Modal",
+  "file": "data/pasal/pojk-13-2023.json",
+  "maxPasal": 21,
+  "letterPasal": false,
+  "aliases": [
+   "POJK 13/2023",
+   "POJK 13/POJK.04/2023",
+   "POJK No. 13/POJK.04/2023",
+   "POJK Nomor 13/POJK.04/2023",
+   "Peraturan OJK Nomor 13/POJK.04/2023"
+  ]
+ },
+ {
+  "id": "kuhperdata",
+  "short": "KUHPerdata",
+  "title": "Kitab Undang-Undang Hukum Perdata (Burgerlijk Wetboek voor Indonesie)",
+  "file": "data/pasal/kuhperdata.json",
+  "maxPasal": 0,
+  "letterPasal": false,
+  "aliases": [
+   "KUHPerdata",
+   "KUH Perdata",
+   "Kitab Undang-Undang Hukum Perdata",
+   "Burgerlijk Wetboek voor Indonesie",
+   "BW"
+  ]
+ },
+ {
+  "id": "permeninveshil-7-2026",
+  "short": "Permeninveshil 7/2026",
+  "title": "Peraturan Menteri Investasi dan Hilirisasi/Kepala BKPM Nomor 7 Tahun 2026 tentang Perubahan atas Peraturan Menteri Investasi dan Hilirisasi/Kepala BKPM Nomor 5 Tahun 2025 tentang Pemberian Fasilitas Non Fiskal dan Fasilitas Penerbitan Izin Berusaha",
+  "file": "data/pasal/permeninveshil-7-2026.json",
+  "maxPasal": 0,
+  "letterPasal": false,
+  "aliases": [
+   "Permeninveshil 7/2026",
+   "Perka BKPM 7/2026",
+   "Permeninveshil/BKPM No. 7 Tahun 2026",
+   "Peraturan Menteri Investasi dan Hilirisasi/Kepala BKPM Nomor 7 Tahun 2026"
+  ]
+ },
+ {
+  "id": "permeninveshil-5-2025",
+  "short": "Permeninveshil 5/2025",
+  "title": "Peraturan Menteri Investasi dan Hilirisasi/Kepala BKPM Nomor 5 Tahun 2025 tentang Pedoman dan Tata Cara Penyelenggaraan Perizinan Berusaha Berbasis Risiko",
+  "file": "data/pasal/permeninveshil-5-2025.json",
+  "maxPasal": 0,
+  "letterPasal": false,
+  "aliases": [
+   "Permeninveshil 5/2025",
+   "Perka BKPM 5/2025",
+   "Permeninveshil/BKPM No. 5 Tahun 2025",
+   "Peraturan Menteri Investasi dan Hilirisasi/Kepala BKPM Nomor 5 Tahun 2025"
+  ]
+ },
+ {
+  "id": "pp-34-2016",
+  "short": "PP 34/2016",
+  "title": "Peraturan Pemerintah Nomor 34 Tahun 2016 tentang Pajak Penghasilan Pas Final 0,5%",
+  "file": "data/pasal/pp-34-2016.json",
+  "maxPasal": 12,
+  "letterPasal": false,
+  "aliases": [
+   "PP 34/2016",
+   "PP No. 34 Tahun 2016",
+   "PP Nomor 34 Tahun 2016",
+   "Peraturan Pemerintah Nomor 34 Tahun 2016"
+  ]
+ },
+ {
+  "id": "pp-24-1997",
+  "short": "PP 24/1997",
+  "title": "Peraturan Pemerintah Nomor 24 Tahun 1997 tentang Pendaftaran Tanah",
+  "file": "data/pasal/pp-24-1997.json",
+  "maxPasal": 66,
+  "letterPasal": false,
+  "aliases": [
+   "PP 24/1997",
+   "PP No. 24 Tahun 1997",
+   "PP Nomor 24 Tahun 1997",
+   "Peraturan Pemerintah Nomor 24 Tahun 1997"
+  ]
  }
 ]
