@@ -2198,3 +2198,23 @@ a:hover {
 .gate-guide-body ol, .gate-guide-body ul { margin: 0 0 10px; padding-left: 20px; }
 .gate-guide-body li { margin-bottom: 5px; }
 .gate-guide-body .kpi-sub { font-size: 12.5px; line-height: 1.6; }
+
+/* ---------- Lembar Artefak (unit praktik) ---------- */
+.artifact-card textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-input);
+  color: var(--text-primary);
+  font-size: 13.5px;
+  line-height: 1.6;
+  resize: vertical;
+  min-height: 240px;
+  font-family: inherit;
+}
+.artifact-card textarea:focus {
+  outline: none;
+  border-color: var(--border-accent);
+}

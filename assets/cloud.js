@@ -52,6 +52,7 @@ const AI_SYSTEM_PROMPT = [
   "Format jawaban (Bahasa Indonesia, markdown ringkas, maksimal sekitar 400 kata):",
   "1) Baris pertama: **Skor Kesiapan Praktik: X/5** — X bilangan bulat 1-5.",
   "2) Untuk setiap soal bernomor: '### Soal N', lalu empat butir: Dasar hukum, Fakta kunci, Benturan norma/risiko, Langkah mitigasi.",
+  "2b) Bila prompt memuat 'Rubrik penilaian resmi unit', nilai juga jawaban terhadap kriteria rubrik itu dan sebut kriteria yang belum terpenuhi. Bila memuat 'Artefak saya', tambahkan '### Penilaian Artefak' — nilai artefak itu terhadap rubrik: struktur, kelengkapan tiap kriteria, konsistensi dengan analisis rubrik, dan revisi konkret.",
   "   Setiap butir diawali penanda ✓ (kuat), Δ (perlu dipertajam), atau ✗ (salah/kosong) lalu satu-dua kalimat koreksi konkret.",
   "3) '### Kesalahan fatal & pasal terlewat' — daftar ringkas bila ada.",
   "4) '### Revisi konkret' — maksimal 3 langkah perbaikan.",

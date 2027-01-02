@@ -93,6 +93,7 @@
         quizSeed: 1,
         caseAnswers: {},
         evalLink: '',
+        artifact: '',
         logChecks: {},
         comprehension: '4 - Paham Baik',
         activity: 'Bedah Kasus / Putusan',
@@ -1372,6 +1373,37 @@
     return RUBRIC_FIELDS.every(function(f) { return r[f.key].trim().length >= RUBRIC_MIN_CHARS; });
   }
 
+  // Artefak praktik (opsional): unit.taskSheet.artifact = { label, placeholder, minChars, required }
+  function artifactCfg(unit) {
+    const ts = unit && unit.taskSheet;
+    const a = ts && ts.artifact;
+    if (!a || typeof a !== 'object') return null;
+    const min = Math.max(0, Math.floor(Number(a.minChars) || 0));
+    if (!min) return null;
+    return { label: String(a.label || 'Artefak').trim() || 'Artefak', placeholder: String(a.placeholder || 'Tulis artefak di sini...'), minChars: min, required: a.required !== false };
+  }
+
+  function artifactHtml(unit, us) {
+    const a = artifactCfg(unit);
+    if (!a) return '';
+    const val = String((us && us.artifact) || '');
+    const len = val.trim().length;
+    const ok = len >= a.minChars;
+    return (
+      '<div class="rubric-card artifact-card' + (ok ? ' done' : '') + '" id="artifact-card" style="margin:16px 0">' +
+        '<div class="rubric-head">' +
+          '<strong>Lembar Artefak &mdash; ' + esc(a.label) + '</strong>' +
+          '<span class="status-pill ' + (ok ? 'selesai' : 'target') + '" id="artifact-pill">' + (ok ? 'ARTEFAK LENGKAP' : 'BELUM LENGKAP') + '</span>' +
+        '</div>' +
+        '<div class="kpi-sub" style="margin-bottom:8px">Tulis <strong>' + esc(a.label) + '</strong> utuh di sini seperti mengirimkannya ke klien. Minimal ' + a.minChars + ' karakter' + (a.required ? '; artefak wajib memenuhi panjang ini sebelum Kunci 2 terbuka' : '') + '. Teks ini ikut dikirim ke AI dan dinilai terhadap rubrik lembar tugas. <span class="rubric-count' + (ok ? ' ok' : '') + '" id="artifact-count">(' + len + ' kar., min. ' + a.minChars + ')</span></div>' +
+        '<textarea id="input-artifact" rows="14" style="width:100%;line-height:1.55" placeholder="' + esc(a.placeholder) + '">' + esc(val) + '</textarea>' +
+        '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">' +
+          '<button type="button" class="btn btn-secondary btn-sm" id="btn-copy-artifact">Salin Artefak</button>' +
+        '</div>' +
+      '</div>'
+    );
+  }
+
   function evaluateGateStatus(unit, us) {
     const key1Passed = Boolean(us.quizSubmitted && us.quizScore !== null && us.quizScore >= 80);
     const qs = (unit.caseStudy && unit.caseStudy.questions) || [];
@@ -1381,8 +1413,12 @@
     const validLink = /^https?:\/\/.+/i.test(linkStr);
     const aiText = String((us.aiEval && us.aiEval.text) || '').trim();
     const aiDone = aiText.length >= 40;
-    const key2Passed = allCaseAnswered && (validLink || aiDone);
-    return { key1Passed: key1Passed, key2Passed: key2Passed, allCaseAnswered: allCaseAnswered, validLink: validLink, aiDone: aiDone, answeredCases: answeredCases, totalCases: qs.length };
+    const art = artifactCfg(unit);
+    const artLen = String(us.artifact || '').trim().length;
+    const artifactNeeded = Boolean(art && art.required);
+    const artifactDone = !artifactNeeded || (artLen >= art.minChars);
+    const key2Passed = allCaseAnswered && (validLink || aiDone) && artifactDone;
+    return { key1Passed: key1Passed, key2Passed: key2Passed, allCaseAnswered: allCaseAnswered, validLink: validLink, aiDone: aiDone, artifactNeeded: artifactNeeded, artifactDone: artifactDone, artifactLen: artLen, artifactMin: art ? art.minChars : 0, answeredCases: answeredCases, totalCases: qs.length };
   }
 
   function aiEvalHtml(text) {
@@ -1412,6 +1448,13 @@
         '<p class="kpi-sub" style="margin:10px 0 0">Jawaban rubrik di bawah dinilai terhadap kriteria ini; umpan balik AI akan menyebut kriteria yang belum terpenuhi.</p>' +
       '</div>'
     );
+  }
+
+  function key2SubText(gate) {
+    let s = (gate.allCaseAnswered ? 'Rubrik kasus lengkap (' + gate.answeredCases + '/' + gate.totalCases + ')' : 'Rubrik kasus ' + gate.answeredCases + '/' + gate.totalCases + ' soal lengkap');
+    s += ' &middot; ' + (gate.aiDone ? 'Uji Kritis AI selesai' : (gate.validLink ? 'URL Evaluasi terverifikasi' : 'Nilai dengan AI atau tempel URL evaluasi'));
+    if (gate.artifactNeeded) s += ' &middot; ' + (gate.artifactDone ? 'Artefak lengkap (' + gate.artifactLen + ' kar.)' : 'Artefak belum lengkap (' + gate.artifactLen + '/' + gate.artifactMin + ' kar.)');
+    return s;
   }
 
   function renderTabGate(unit, us) {
@@ -1506,13 +1549,13 @@
           '</div>' +
           '<span class="status-pill ' + (gate.key1Passed ? 'selesai' : 'target') + '">' + (gate.key1Passed ? 'TERBUKA' : 'TERKUNCI') + '</span>' +
         '</div>' +
-        '<div class="gate-key-card ' + (gate.key2Passed ? 'unlocked' : '') + '">' +
+        '<div class="gate-key-card ' + (gate.key2Passed ? 'unlocked' : '') + '" id="gate-key2-card">' +
           '<div>' +
-            '<span class="eyebrow">Kunci 2 &middot; Rubrik Analisis Kasus</span>' +
-            '<div style="font-weight:700">Rubrik 4 Kolom per Soal + Uji Kritis AI</div>' +
-            '<div class="kpi-sub">' + (gate.allCaseAnswered ? 'Rubrik kasus lengkap (' + gate.answeredCases + '/' + gate.totalCases + ')' : 'Rubrik kasus ' + gate.answeredCases + '/' + gate.totalCases + ' soal lengkap') + ' &middot; ' + (gate.aiDone ? 'Uji Kritis AI selesai' : (gate.validLink ? 'URL Evaluasi terverifikasi' : 'Nilai dengan AI atau tempel URL evaluasi')) + '</div>' +
+            '<span class="eyebrow">Kunci 2 &middot; Rubrik Analisis Kasus' + (gate.artifactNeeded ? ' + Artefak' : '') + '</span>' +
+            '<div style="font-weight:700">Rubrik 4 Kolom per Soal + Uji Kritis AI' + (gate.artifactNeeded ? ' + Lembar Artefak' : '') + '</div>' +
+            '<div class="kpi-sub" id="gate-key2-sub">' + key2SubText(gate) + '</div>' +
           '</div>' +
-          '<span class="status-pill ' + (gate.key2Passed ? 'selesai' : 'target') + '">' + (gate.key2Passed ? 'TERBUKA' : 'TERKUNCI') + '</span>' +
+          '<span class="status-pill ' + (gate.key2Passed ? 'selesai' : 'target') + '" id="gate-key2-pill">' + (gate.key2Passed ? 'TERBUKA' : 'TERKUNCI') + '</span>' +
         '</div>' +
       '</div>' +
 
@@ -1540,7 +1583,7 @@
           (cs.plans || []).map(function(pl) { return '<p style="margin:0 0 8px">' + esc(pl) + '</p>'; }).join('') +
         '</div>' +
         taskSheetHtml(unit) +
-        '<p class="kpi-sub" style="margin:0 0 12px">Isi keempat kolom untuk setiap pertanyaan (min. ' + RUBRIC_MIN_CHARS + ' karakter per kolom): dasar hukum, fakta kunci, benturan norma/risiko, dan langkah mitigasi. Kunci 2 terbuka bila seluruh kolom terisi lalu klik <strong>Nilai dengan AI</strong> (atau tempel tautan evaluasi manual yang valid).</p>' +
+        '<p class="kpi-sub" style="margin:0 0 12px">Isi keempat kolom untuk setiap pertanyaan (min. ' + RUBRIC_MIN_CHARS + ' karakter per kolom): dasar hukum, fakta kunci, benturan norma/risiko, dan langkah mitigasi. Kunci 2 terbuka bila seluruh kolom terisi' + (artifactCfg(unit) && artifactCfg(unit).required ? ' dan Lembar Artefak sudah memenuhi panjang minimal' : '') + ' lalu klik <strong>Nilai dengan AI</strong> (atau tempel tautan evaluasi manual yang valid).</p>' +
         '<details class="gate-guide" id="gate-guide">' +
           '<summary>Panduan Uji Kritis &mdash; cara menjawab, cara AI menilai, dan cadangan bila kuota AI penuh</summary>' +
           '<div class="gate-guide-body">' +
@@ -1559,6 +1602,7 @@
           '</div>' +
         '</details>' +
         caseQuestionsHtml +
+        artifactHtml(unit, us) +
         '<div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:10px">' +
           '<button type="button" class="btn btn-primary" id="btn-ai-eval">&#129302; Nilai dengan AI (Gemini)</button>' +
           '<button type="button" class="btn btn-secondary" id="btn-copy-gemini-bridge">&#128203; Salin Paket Evaluasi Red-Team &amp; Buka Gemini</button>' +
@@ -2283,6 +2327,30 @@
       });
     });
 
+    const artInput = document.getElementById('input-artifact');
+    if (artInput) {
+      artInput.addEventListener('input', function() {
+        us.artifact = artInput.value;
+        saveState();
+        refreshGateUnlockButton(unit, us);
+        const a = artifactCfg(unit);
+        const len = artInput.value.trim().length;
+        const ok = Boolean(a && len >= a.minChars);
+        const cnt = document.getElementById('artifact-count');
+        if (cnt && a) { cnt.textContent = '(' + len + ' kar., min. ' + a.minChars + ')'; cnt.classList.toggle('ok', ok); }
+        const pill = document.getElementById('artifact-pill');
+        if (pill) { pill.className = 'status-pill ' + (ok ? 'selesai' : 'target'); pill.textContent = ok ? 'ARTEFAK LENGKAP' : 'BELUM LENGKAP'; }
+        const card = document.getElementById('artifact-card');
+        if (card) card.classList.toggle('done', ok);
+      });
+    }
+    const artCopy = document.getElementById('btn-copy-artifact');
+    if (artCopy) {
+      artCopy.addEventListener('click', function() {
+        copyText(String(us.artifact || ''), 'Artefak berhasil disalin.');
+      });
+    }
+
     const evalInput = document.getElementById('input-eval-link');
     if (evalInput) {
       evalInput.addEventListener('input', function() {
@@ -2430,6 +2498,15 @@
     const gate = evaluateGateStatus(unit, us);
     const btn = document.getElementById('btn-complete-unit');
     if (btn) btn.disabled = !(gate.key1Passed && gate.key2Passed);
+    const sub = document.getElementById('gate-key2-sub');
+    if (sub) sub.innerHTML = key2SubText(gate);
+    const pill = document.getElementById('gate-key2-pill');
+    if (pill) {
+      pill.className = 'status-pill ' + (gate.key2Passed ? 'selesai' : 'target');
+      pill.textContent = gate.key2Passed ? 'TERBUKA' : 'TERKUNCI';
+    }
+    const card = document.getElementById('gate-key2-card');
+    if (card) card.classList.toggle('unlocked', gate.key2Passed);
   }
 
   function buildGeminiRedTeamPrompt(unit, us) {
@@ -2442,6 +2519,15 @@
       }).join('\n');
       return '### ' + (idx + 1) + '. ' + q.label + '\n' + blocks;
     }).join('\n\n');
+
+    const artCfg = artifactCfg(unit);
+    const artText = artCfg ? String(us.artifact || '').trim() : '';
+    const artBlock = artCfg ? [
+      '',
+      '**Artefak saya — ' + artCfg.label + ':**',
+      artText || '(Belum ditulis)',
+      (artText ? 'Nilai artefak ini terhadap rubrik lembar tugas di atas: periksa struktur, kelengkapan tiap kriteria, dan sebut kriteria yang belum terpenuhi sebelum memberi revisi.' : '')
+    ].filter(Boolean).join('\n') : '';
 
     const taskBlock = ts ? [
       '',
@@ -2459,7 +2545,8 @@
       '',
       '**Kasus:** ' + cs.title,
       '**Skor Kuis Presisi Kunci 1:** ' + (us.quizScore !== null ? us.quizScore + '%' : 'Belum dikerjakan') +
-      taskBlock,
+      taskBlock +
+      artBlock,
       '',
       answersBlock
     ].join('\n');
