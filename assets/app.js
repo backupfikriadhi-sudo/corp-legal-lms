@@ -99,9 +99,11 @@
         activity: 'Bedah Kasus / Putusan',
         durationMinutes: 60,
         completedGate: false,
-        completedAt: ''
+        completedAt: '',
+        annotations: []
       };
     }
+    if (!Array.isArray(state.unitProgress[key].annotations)) state.unitProgress[key].annotations = [];
     return state.unitProgress[key];
   }
 
@@ -982,6 +984,7 @@
                 '<button type="button" class="nav-pill timer-pill ' + (ui.timer.running ? 'running' : '') + '" data-timer-pill id="btn-toggle-timer" title="Focus Timer">&#9201; <span data-timer-display>' + formatTimer(ui.timer.secondsLeft) + '</span></button>' +
                 '<span class="ws-progress-chip">' + us.visitedTabs.length + '/' + tabs.length + ' Tab</span>' +
                 '<button type="button" class="nav-pill" id="btn-open-reg-drawer" title="Pustaka Regulasi">&#128214;<span class="nav-label">Pustaka Regulasi</span></button>' +
+                '<button type="button" class="nav-pill" id="btn-open-anno" title="Sorotan &amp; catatan pribadimu di unit ini">&#128397; <span class="nav-label">Sorotan</span>' + (annoCountForHeader(us) ? ' (' + annoCountForHeader(us) + ')' : '') + '</button>' +
                 '<button type="button" class="nav-pill" id="btn-toggle-theme" title="Dark / Light Mode">' + (state.theme === 'dark' ? '&#9728;' : '&#9790;') + '</button>' +
                 guidePillHtml() +
                 accountChipHtml() +
@@ -1004,7 +1007,7 @@
             '</div>' +
           '</nav>' +
         '</div>' +
-        '<main class="ws-content">' + bodyHtml + '</main>' +
+        '<main class="ws-content" id="ws-content" data-anno-tab="' + esc(us.activeTab) + '">' + bodyHtml + '</main>' +
       '</div>'
     );
   }
@@ -2076,6 +2079,7 @@
     }
 
     linkifyStatutes(app);
+    annoApplyToWorkspace();
     bindGlobalEvents();
     if (ui.route.view === 'module') bindModuleEvents();
     if (ui.route.view === 'unit' && ui.activeUnitData) bindWorkspaceEvents(ui.activeUnitData);
@@ -2127,6 +2131,9 @@
 
     const drawerBtn = document.getElementById('btn-open-reg-drawer');
     if (drawerBtn) drawerBtn.addEventListener('click', openRegDrawer);
+
+    const annoBtn = document.getElementById('btn-open-anno');
+    if (annoBtn) annoBtn.addEventListener('click', openAnnoPanel);
 
     document.querySelectorAll('[data-ws-tab]').forEach(function(btn) {
       btn.addEventListener('click', function() {
@@ -2655,6 +2662,531 @@
     if (ui.settingsTab === 'log' && backdrop && !backdrop.classList.contains('hidden')) renderSettingsBody();
   }
 
+
+  // ---------------------------------------------------------------------------
+  // SOROTAN & CATATAN PRIBADI (per akun)
+  // Tersimpan di unitProgress[code].annotations sehingga ikut tersinkron ke
+  // dokumen Firestore milik masing-masing pengguna (tidak dibagi antarpengguna).
+  // ---------------------------------------------------------------------------
+  const HL_COLORS = [
+    { id: 'yellow', label: 'Kuning' },
+    { id: 'green', label: 'Hijau' },
+    { id: 'blue', label: 'Biru' },
+    { id: 'pink', label: 'Merah muda' }
+  ];
+  const ANNO_SKIP_SEL = 'textarea,input,select,option,script,style,button,a,code,pre,[contenteditable="true"],.no-anno';
+  const ANNO_DEFAULT_TABS = [
+    { id: 'dialektis', label: 'Dialektis' },
+    { id: 'alur', label: 'Alur & Tenggat' },
+    { id: 'audit', label: 'Audit & Glosarium' },
+    { id: 'gate', label: 'Uji Kritis & Gate' }
+  ];
+  let hlToolbarEl = null, hlPopEl = null, hlPanelEl = null;
+  let hlPending = null, hlEditingId = '', hlEditingColor = 'yellow';
+
+  function annoUnit() {
+    if (ui.route.view !== 'unit' || !ui.activeUnitData) return null;
+    return ui.activeUnitData;
+  }
+
+  function annoGetList(code) {
+    const us = getUnitState(code);
+    if (!Array.isArray(us.annotations)) us.annotations = [];
+    return us.annotations;
+  }
+
+  function annoCountForHeader(us) {
+    return (us && Array.isArray(us.annotations)) ? us.annotations.length : 0;
+  }
+
+  function updateAnnoBadge() {
+    const unit = annoUnit();
+    const btn = document.getElementById('btn-open-anno');
+    if (!btn || !unit) return;
+    const n = annoGetList(unit.code).length;
+    btn.innerHTML = '&#128397; <span class="nav-label">Sorotan</span>' + (n ? ' (' + n + ')' : '');
+  }
+
+  function annoTabLabel(unit, tabId) {
+    const tabs = (unit && unit.tabs && unit.tabs.length) ? unit.tabs : ANNO_DEFAULT_TABS;
+    for (let i = 0; i < tabs.length; i++) if (tabs[i].id === tabId) return tabs[i].label;
+    return tabId || 'Dialektis';
+  }
+
+  function annoNodes(root) {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null, false);
+    const out = [];
+    let n;
+    while ((n = walker.nextNode())) {
+      const par = n.parentElement;
+      if (!par) continue;
+      if (par.closest && par.closest(ANNO_SKIP_SEL)) continue;
+      if (!n.nodeValue) continue;
+      out.push(n);
+    }
+    return out;
+  }
+
+  function annoStream(nodes) {
+    let text = '';
+    const list = [];
+    const byNode = new Map();
+    nodes.forEach(function(node) {
+      const st = text.length;
+      text += node.nodeValue;
+      const item = { node: node, start: st, end: text.length };
+      list.push(item);
+      byNode.set(node, item);
+    });
+    return { text: text, list: list, byNode: byNode };
+  }
+
+  function annoCommonPrefix(a, b) {
+    let i = 0;
+    const max = Math.min(a.length, b.length);
+    while (i < max && a[i] === b[i]) i++;
+    return i;
+  }
+
+  function annoCommonSuffix(a, b) {
+    let i = 0;
+    const max = Math.min(a.length, b.length);
+    while (i < max && a[a.length - 1 - i] === b[b.length - 1 - i]) i++;
+    return i;
+  }
+
+  function annoFindInStream(streamText, anno) {
+    const q = anno.quote || '';
+    if (!q) return -1;
+    let idx = streamText.indexOf(q);
+    let best = -1, bestScore = -1, guard = 0;
+    while (idx !== -1 && guard < 400) {
+      let score = 0;
+      if (anno.prefix) score += annoCommonSuffix(streamText.slice(Math.max(0, idx - anno.prefix.length), idx), anno.prefix);
+      if (anno.suffix) score += annoCommonPrefix(streamText.slice(idx + q.length, idx + q.length + anno.suffix.length), anno.suffix);
+      if (score > bestScore) { bestScore = score; best = idx; }
+      idx = streamText.indexOf(q, idx + 1);
+      guard++;
+    }
+    return best;
+  }
+
+  function annoSegments(st, start, end) {
+    const segs = [];
+    st.list.forEach(function(m) {
+      if (m.end <= start || m.start >= end) return;
+      const from = Math.max(0, start - m.start);
+      const to = Math.min(m.node.nodeValue.length, end - m.start);
+      if (to > from) segs.push({ node: m.node, from: from, to: to });
+    });
+    return segs;
+  }
+
+  function annoUnwrap(root) {
+    root.querySelectorAll('mark.hl').forEach(function(m) {
+      const parent = m.parentNode;
+      while (m.firstChild) parent.insertBefore(m.firstChild, m);
+      parent.removeChild(m);
+    });
+    try { root.normalize(); } catch (e) {}
+  }
+
+  function annoApply(root, annos, tab) {
+    if (!root) return 0;
+    annoUnwrap(root);
+    const items = (annos || []).filter(function(a) { return a && a.id && a.quote && (!a.tab || a.tab === tab); });
+    if (!items.length) return 0;
+    const st = annoStream(annoNodes(root));
+    if (!st.text) return 0;
+    const occ = new Map();
+    const jobs = [];
+    items.forEach(function(anno) {
+      const pos = annoFindInStream(st.text, anno);
+      if (pos < 0) return;
+      const segs = annoSegments(st, pos, pos + anno.quote.length);
+      if (!segs.length) return;
+      let ok = true;
+      segs.forEach(function(seg) {
+        const arr = occ.get(seg.node) || [];
+        for (let i = 0; i < arr.length; i++) {
+          if (seg.from < arr[i][1] && seg.to > arr[i][0]) { ok = false; break; }
+        }
+      });
+      if (!ok) return;
+      segs.forEach(function(seg) {
+        const arr = occ.get(seg.node) || [];
+        arr.push([seg.from, seg.to]);
+        occ.set(seg.node, arr);
+        jobs.push({ node: seg.node, from: seg.from, to: seg.to, anno: anno });
+      });
+    });
+    const byNode = new Map();
+    jobs.forEach(function(j) {
+      const arr = byNode.get(j.node) || [];
+      arr.push(j);
+      byNode.set(j.node, arr);
+    });
+    byNode.forEach(function(segs, node) {
+      const txt = node.nodeValue;
+      segs.sort(function(a, b) { return a.from - b.from; });
+      const frag = document.createDocumentFragment();
+      let pos = 0;
+      segs.forEach(function(seg) {
+        if (seg.from > pos) frag.appendChild(document.createTextNode(txt.slice(pos, seg.from)));
+        const mk = document.createElement('mark');
+        mk.className = 'hl hl-' + (seg.anno.color || 'yellow');
+        mk.setAttribute('data-anno-id', seg.anno.id);
+        mk.title = seg.anno.note ? ('Catatan: ' + seg.anno.note) : 'Klik untuk menulis catatan / mengubah sorotan';
+        mk.textContent = txt.slice(seg.from, seg.to);
+        frag.appendChild(mk);
+        pos = seg.to;
+      });
+      if (pos < txt.length) frag.appendChild(document.createTextNode(txt.slice(pos)));
+      node.parentNode.replaceChild(frag, node);
+    });
+    return jobs.length;
+  }
+
+  function annoApplyToWorkspace() {
+    const root = document.getElementById('ws-content');
+    const unit = annoUnit();
+    if (!root || !unit) return;
+    const us = getUnitState(unit.code);
+    let tab = root.getAttribute('data-anno-tab') || us.activeTab;
+    annoApply(root, annoGetList(unit.code), tab);
+  }
+
+  function annoOffsetForPoint(st, container, offset, isEnd) {
+    if (!container) return -1;
+    if (container.nodeType === 3) {
+      const m = st.byNode.get(container);
+      if (m) return m.start + Math.max(0, Math.min(offset, container.nodeValue.length));
+      // titik di dalam elemen yang dilewati (mis. dalam tautan pasal)
+      if (!isEnd) {
+        for (let i = 0; i < st.list.length; i++) {
+          const x = st.list[i];
+          if (container.compareDocumentPosition(x.node) & Node.DOCUMENT_POSITION_FOLLOWING) return x.start;
+        }
+        return st.text.length;
+      }
+      for (let i = st.list.length - 1; i >= 0; i--) {
+        const x = st.list[i];
+        if (x.node.compareDocumentPosition(container) & Node.DOCUMENT_POSITION_FOLLOWING) return x.end;
+      }
+      return 0;
+    }
+    let pt;
+    try {
+      pt = document.createRange();
+      pt.setStart(container, offset);
+      pt.collapse(true);
+    } catch (e) { return -1; }
+    for (let i = 0; i < st.list.length; i++) {
+      const m = st.list[i];
+      const c0 = pt.comparePoint(m.node, 0);
+      if (c0 >= 0) return m.start;
+      const len = m.node.nodeValue.length;
+      const c1 = pt.comparePoint(m.node, len);
+      if (c1 >= 0) {
+        if (c1 === 0) return m.end;
+        try {
+          const tmp = document.createRange();
+          tmp.setStart(m.node, 0);
+          tmp.setEnd(container, offset);
+          const inside = tmp.toString().length;
+          if (inside >= 0 && inside <= len) return m.start + inside;
+        } catch (e) {}
+        return m.end;
+      }
+    }
+    return st.text.length;
+  }
+
+  function ensureHlToolbar() {
+    if (hlToolbarEl) return hlToolbarEl;
+    hlToolbarEl = document.createElement('div');
+    hlToolbarEl.id = 'hl-toolbar';
+    hlToolbarEl.className = 'hl-toolbar is-hidden';
+    hlToolbarEl.setAttribute('role', 'toolbar');
+    hlToolbarEl.setAttribute('aria-label', 'Tandai sorotan');
+    hlToolbarEl.innerHTML = '<span class="hl-toolbar-tip">Tandai:</span>' +
+      HL_COLORS.map(function(c) {
+        return '<button type="button" class="hl-swatch hl-bg-' + c.id + '" data-hl-color="' + c.id + '" title="Sorot ' + c.label + '" aria-label="Sorot ' + c.label + '"></button>';
+      }).join('');
+    document.body.appendChild(hlToolbarEl);
+    return hlToolbarEl;
+  }
+
+  function showHlToolbar(rect) {
+    const tb = ensureHlToolbar();
+    tb.classList.remove('is-hidden');
+    const w = tb.offsetWidth || 175, h = tb.offsetHeight || 40;
+    let left = rect.left + (rect.width / 2) - (w / 2);
+    left = Math.max(8, Math.min(window.innerWidth - w - 8, left));
+    let top = rect.top - h - 8;
+    if (top < 8) top = rect.bottom + 8;
+    tb.style.left = Math.round(left) + 'px';
+    tb.style.top = Math.round(top) + 'px';
+  }
+
+  function hideHlToolbar() {
+    if (hlToolbarEl) hlToolbarEl.classList.add('is-hidden');
+  }
+
+  function handleHlMouseUp(ev) {
+    if (ev.target && ev.target.closest && ev.target.closest('#hl-toolbar, #hl-popover, .hl-panel-overlay')) return;
+    setTimeout(function() {
+      const sel = window.getSelection();
+      if (!sel || sel.isCollapsed || !sel.rangeCount) { hideHlToolbar(); return; }
+      const root = document.getElementById('ws-content');
+      const unit = annoUnit();
+      if (!root || !unit) { hideHlToolbar(); return; }
+      const range = sel.getRangeAt(0);
+      if (!root.contains(range.commonAncestorContainer)) { hideHlToolbar(); return; }
+      const st = annoStream(annoNodes(root));
+      let s = annoOffsetForPoint(st, range.startContainer, range.startOffset, false);
+      let e = annoOffsetForPoint(st, range.endContainer, range.endOffset, true);
+      if (s < 0 || e < 0) { hideHlToolbar(); return; }
+      if (s > e) { const tmp = s; s = e; e = tmp; }
+      let quote = st.text.slice(s, e);
+      const lead = quote.length - quote.replace(/^\s+/, '').length;
+      const trail = quote.length - quote.replace(/\s+$/, '').length;
+      s += lead; e -= trail;
+      quote = st.text.slice(s, e);
+      if (quote.length < 3) { hideHlToolbar(); return; }
+      if (quote.length > 600) { hideHlToolbar(); alert('Pilihan terlalu panjang untuk disorot (maksimal 600 karakter).'); return; }
+      hlPending = {
+        tab: root.getAttribute('data-anno-tab') || getUnitState(unit.code).activeTab,
+        quote: quote,
+        prefix: st.text.slice(Math.max(0, s - 40), s),
+        suffix: st.text.slice(e, e + 40)
+      };
+      showHlToolbar(range.getBoundingClientRect());
+    }, 0);
+  }
+
+  function flashAnno(id) {
+    if (!id) return;
+    const el = document.querySelector('mark.hl[data-anno-id="' + id + '"]');
+    if (!el) return;
+    try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) {}
+    el.classList.add('hl-flash');
+    setTimeout(function() { el.classList.remove('hl-flash'); }, 1400);
+  }
+
+  function createAnnotationFromSelection(color) {
+    const unit = annoUnit();
+    if (!hlPending || !unit) return;
+    const list = annoGetList(unit.code);
+    const id = 'hl_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    const anno = {
+      id: id,
+      tab: hlPending.tab,
+      quote: hlPending.quote,
+      prefix: hlPending.prefix,
+      suffix: hlPending.suffix,
+      color: color || 'yellow',
+      note: '',
+      createdAt: new Date().toISOString()
+    };
+    list.push(anno);
+    hlPending = null;
+    hideHlToolbar();
+    const sel = window.getSelection();
+    if (sel && sel.removeAllRanges) sel.removeAllRanges();
+    saveState();
+    annoApplyToWorkspace();
+    updateAnnoBadge();
+    flashAnno(id);
+    // langsung tawarkan menulis catatan
+    const mk = document.querySelector('mark.hl[data-anno-id="' + id + '"]');
+    if (mk) openAnnoPopover(id, mk);
+  }
+
+  function ensureHlPopover() {
+    if (hlPopEl) return hlPopEl;
+    hlPopEl = document.createElement('div');
+    hlPopEl.id = 'hl-popover';
+    hlPopEl.className = 'hl-popover is-hidden';
+    hlPopEl.innerHTML =
+      '<div class="hl-pop-quote"></div>' +
+      '<div class="hl-pop-colors">' + HL_COLORS.map(function(c) {
+        return '<button type="button" class="hl-swatch hl-bg-' + c.id + '" data-hl-pop-color="' + c.id + '" title="' + c.label + '" aria-label="Warna ' + c.label + '"></button>';
+      }).join('') + '</div>' +
+      '<textarea id="hl-note-input" class="hl-pop-note" rows="3" maxlength="1200" placeholder="Catatan pribadimu untuk sorotan ini (opsional)..."></textarea>' +
+      '<div class="hl-pop-actions">' +
+        '<button type="button" class="btn btn-primary btn-sm" id="hl-save">Simpan</button>' +
+        '<button type="button" class="btn btn-secondary btn-sm" id="hl-delete">Hapus</button>' +
+        '<button type="button" class="btn btn-secondary btn-sm" id="hl-close">Tutup</button>' +
+      '</div>';
+    document.body.appendChild(hlPopEl);
+    hlPopEl.querySelectorAll('[data-hl-pop-color]').forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        hlEditingColor = btn.getAttribute('data-hl-pop-color');
+        hlPopEl.querySelectorAll('[data-hl-pop-color]').forEach(function(b) { b.classList.toggle('is-active', b === btn); });
+      });
+    });
+    hlPopEl.querySelector('#hl-save').addEventListener('click', saveAnnoPopover);
+    hlPopEl.querySelector('#hl-delete').addEventListener('click', deleteAnnoPopover);
+    hlPopEl.querySelector('#hl-close').addEventListener('click', closeAnnoPopover);
+    return hlPopEl;
+  }
+
+  function annoById(id) {
+    const unit = annoUnit();
+    if (!unit || !id) return null;
+    const list = annoGetList(unit.code);
+    for (let i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return null;
+  }
+
+  function openAnnoPopover(id, anchorEl) {
+    const anno = annoById(id);
+    if (!anno) return;
+    const pop = ensureHlPopover();
+    hlEditingId = id;
+    hlEditingColor = anno.color || 'yellow';
+    pop.querySelector('.hl-pop-quote').textContent = anno.quote;
+    pop.querySelector('#hl-note-input').value = anno.note || '';
+    pop.querySelectorAll('[data-hl-pop-color]').forEach(function(b) {
+      b.classList.toggle('is-active', b.getAttribute('data-hl-pop-color') === hlEditingColor);
+    });
+    pop.classList.remove('is-hidden');
+    const rect = anchorEl && anchorEl.getBoundingClientRect ? anchorEl.getBoundingClientRect() : { left: 80, top: 120, bottom: 140, width: 0 };
+    const w = pop.offsetWidth || 340, h = pop.offsetHeight || 220;
+    let left = rect.left;
+    left = Math.max(8, Math.min(window.innerWidth - w - 8, left));
+    let top = rect.bottom + 8;
+    if (top + h > window.innerHeight - 8) top = Math.max(8, rect.top - h - 8);
+    pop.style.left = Math.round(left) + 'px';
+    pop.style.top = Math.round(top) + 'px';
+    setTimeout(function() {
+      const ta = pop.querySelector('#hl-note-input');
+      if (ta) ta.focus();
+    }, 30);
+  }
+
+  function closeAnnoPopover() {
+    if (hlPopEl) hlPopEl.classList.add('is-hidden');
+    hlEditingId = '';
+  }
+
+  function saveAnnoPopover() {
+    const anno = annoById(hlEditingId);
+    if (!anno) { closeAnnoPopover(); return; }
+    const ta = hlPopEl.querySelector('#hl-note-input');
+    anno.note = (ta.value || '').trim().slice(0, 1200);
+    anno.color = hlEditingColor;
+    anno.updatedAt = new Date().toISOString();
+    saveState();
+    closeAnnoPopover();
+    annoApplyToWorkspace();
+  }
+
+  function deleteAnnoPopover() {
+    const unit = annoUnit();
+    if (!unit || !hlEditingId) return;
+    const list = annoGetList(unit.code);
+    const idx = list.findIndex(function(a) { return a.id === hlEditingId; });
+    if (idx !== -1) {
+      list.splice(idx, 1);
+      saveState();
+    }
+    closeAnnoPopover();
+    annoApplyToWorkspace();
+    updateAnnoBadge();
+    if (hlPanelEl && !hlPanelEl.classList.contains('is-hidden')) renderAnnoPanel();
+  }
+
+  function ensureAnnoPanel() {
+    if (hlPanelEl) return hlPanelEl;
+    hlPanelEl = document.createElement('div');
+    hlPanelEl.id = 'anno-panel';
+    hlPanelEl.className = 'hl-panel-overlay is-hidden';
+    hlPanelEl.innerHTML =
+      '<div class="hl-panel" role="dialog" aria-modal="true" aria-label="Sorotan dan catatan pribadi">' +
+        '<div class="hl-panel-head">' +
+          '<h3 class="hl-panel-title">&#128397; Sorotan &amp; Catatan Pribadiku</h3>' +
+          '<button type="button" class="btn btn-secondary btn-sm" id="hl-panel-close">Tutup</button>' +
+        '</div>' +
+        '<p class="hl-panel-sub">Hanya tersimpan di akunmu dan tersinkron khusus untukmu. Klik teks pelajaran untuk menyorot, lalu klik sorotannya untuk menulis catatan.</p>' +
+        '<div class="hl-panel-list" id="hl-panel-list"></div>' +
+      '</div>';
+    document.body.appendChild(hlPanelEl);
+    hlPanelEl.addEventListener('click', function(ev) { if (ev.target === hlPanelEl) closeAnnoPanel(); });
+    hlPanelEl.querySelector('#hl-panel-close').addEventListener('click', closeAnnoPanel);
+    return hlPanelEl;
+  }
+
+  function openAnnoPanel() {
+    const unit = annoUnit();
+    if (!unit) return;
+    ensureAnnoPanel();
+    hlPanelEl.classList.remove('is-hidden');
+    renderAnnoPanel();
+  }
+
+  function closeAnnoPanel() {
+    if (hlPanelEl) hlPanelEl.classList.add('is-hidden');
+  }
+
+  function renderAnnoPanel() {
+    const unit = annoUnit();
+    if (!unit || !hlPanelEl) return;
+    const list = annoGetList(unit.code);
+    const box = hlPanelEl.querySelector('#hl-panel-list');
+    if (!list.length) {
+      box.innerHTML = '<div class="hl-empty">Belum ada sorotan di unit ini. Blok teks pelajaran mana pun, lalu pilih warna di tooltip kecil yang muncul.</div>';
+      return;
+    }
+    const sorted = list.slice().sort(function(a, b) { return String(b.createdAt || '').localeCompare(String(a.createdAt || '')); });
+    box.innerHTML = sorted.map(function(a) {
+      const note = a.note ? '<div class="hl-item-note">' + esc(a.note) + '</div>' : '';
+      return '<article class="hl-item" data-anno-item="' + esc(a.id) + '">' +
+        '<div class="hl-item-top">' +
+          '<span class="hl-item-dot hl-bg-' + esc(a.color || 'yellow') + '"></span>' +
+          '<span class="hl-item-tab">' + esc(annoTabLabel(unit, a.tab)) + '</span>' +
+          '<span class="hl-item-date">' + esc(String(a.createdAt || '').slice(0, 10)) + '</span>' +
+        '</div>' +
+        '<blockquote class="hl-item-quote">' + esc(a.quote) + '</blockquote>' + note +
+        '<div class="hl-item-actions">' +
+          '<button type="button" class="btn btn-secondary btn-sm" data-anno-goto="' + esc(a.id) + '">Buka &amp; sorot</button>' +
+          '<button type="button" class="btn btn-secondary btn-sm" data-anno-remove="' + esc(a.id) + '">Hapus</button>' +
+        '</div>' +
+      '</article>';
+    }).join('');
+    box.querySelectorAll('[data-anno-goto]').forEach(function(btn) {
+      btn.addEventListener('click', function() { gotoAnno(btn.getAttribute('data-anno-goto')); });
+    });
+    box.querySelectorAll('[data-anno-remove]').forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        const id = btn.getAttribute('data-anno-remove');
+        const idx = list.findIndex(function(a) { return a.id === id; });
+        if (idx !== -1) { list.splice(idx, 1); saveState(); }
+        renderAnnoPanel();
+        annoApplyToWorkspace();
+        updateAnnoBadge();
+      });
+    });
+  }
+
+  function gotoAnno(id) {
+    const unit = annoUnit();
+    if (!unit) return;
+    const anno = annoById(id);
+    if (!anno) return;
+    const us = getUnitState(unit.code);
+    closeAnnoPanel();
+    const targetTab = anno.tab || us.activeTab;
+    if (us.activeTab !== targetTab) {
+      us.activeTab = targetTab;
+      if (us.visitedTabs.indexOf(targetTab) === -1) us.visitedTabs.push(targetTab);
+      saveState();
+      render();
+    }
+    setTimeout(function() { flashAnno(id); }, 120);
+  }
+
   window.LMS_APP = {
     getState: function() { return state; },
     applyRemote: applyRemoteState,
@@ -2919,6 +3451,28 @@
   document.addEventListener('click', function(ev) {
     const ref = ev.target && ev.target.closest ? ev.target.closest('.statute-ref') : null;
     if (ref) openPasalModal(ref.getAttribute('data-law'), ref.getAttribute('data-pasal'), ref.getAttribute('data-ayat') || '', ref.getAttribute('data-huruf') || '');
+  });
+
+  document.addEventListener('mouseup', handleHlMouseUp);
+  document.addEventListener('mousedown', function(ev) {
+    if (ev.target && ev.target.closest) {
+      if (ev.target.closest('#hl-toolbar')) { ev.preventDefault(); return; }
+      if (ev.target.closest('#hl-popover, .hl-panel-overlay, mark.hl')) return;
+    }
+    hideHlToolbar();
+    closeAnnoPopover();
+  });
+  window.addEventListener('scroll', function() { hideHlToolbar(); }, true);
+  document.addEventListener('keydown', function(ev) {
+    if (ev.key === 'Escape') { hideHlToolbar(); closeAnnoPopover(); closeAnnoPanel(); }
+  });
+  document.addEventListener('click', function(ev) {
+    const t = ev.target;
+    if (!t || !t.closest) return;
+    const sw = t.closest('[data-hl-color]');
+    if (sw) { ev.preventDefault(); createAnnotationFromSelection(sw.getAttribute('data-hl-color')); return; }
+    const mk = t.closest('mark.hl');
+    if (mk) { ev.preventDefault(); openAnnoPopover(mk.getAttribute('data-anno-id'), mk); return; }
   });
 
   // Boot
