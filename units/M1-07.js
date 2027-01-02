@@ -1,4 +1,4 @@
-/** Unit Data M1-07 — Zero-Loss Content Package */
+/** Unit Data M1-07 — Zero-Loss Content Package (Tipe: T3 Recall) */
 window.registerLmsUnit({
   "code": "M1-07",
   "moduleNum": 1,

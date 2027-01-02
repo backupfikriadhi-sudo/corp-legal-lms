@@ -1,4 +1,4 @@
-/** Unit Data M1-06 — Zero-Loss Content Package */
+/** Unit Data M1-06 — Zero-Loss Content Package (Tipe: T2 Praktik) */
 window.registerLmsUnit({
   "code": "M1-06",
   "moduleNum": 1,
