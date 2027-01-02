@@ -2753,8 +2753,10 @@
     if (best && (!other || best.index <= other.index)) {
       return { law: best.law, aliasStart: end + best.index, aliasEnd: end + best.index + best.len };
     }
-    // Jendela belakang: "UU PT Pasal 97" / "dalam UU PT, Pasal 97".
+    // Jendela belakang: "UU PT Pasal 97" / "dalam UU PT, Pasal 97" (tidak menyeberang titik koma).
     let back = text.slice(Math.max(0, start - 55), start);
+    const cut = Math.max(back.lastIndexOf(';'), back.lastIndexOf('\n'));
+    if (cut > -1) back = back.slice(cut + 1);
     const lastPasal = back.lastIndexOf('Pasal');
     if (lastPasal > -1) back = back.slice(lastPasal + 5);
     let bbest = null;
